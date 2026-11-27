@@ -1,0 +1,18 @@
+{
+  "name": "深大出走 · 今天想去哪里",
+  "short_name": "深大出走",
+  "description": "从深圳大学粤海校区出发的散步、慢跑、看晚霞与日常探索小册子。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f7f2",
+  "theme_color": "#315f4d",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "assets/mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

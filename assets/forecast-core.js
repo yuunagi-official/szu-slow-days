@@ -23,16 +23,15 @@
   function dateList(now=Date.now()){const day=Date.parse(dateKey(now)+'T12:00:00+08:00');return [0,1,2].map(i=>dateKey(day+i*86400000));}
   function astronomy(date,location){
     const noon=new Date(date+'T12:00:00+08:00');
-    const t=SunCalc.getTimes(noon,location.latitude,location.longitude);
-    const blue=SunCalc.getTimes(noon,location.latitude,location.longitude);
     // SunCalc's public custom-time API: photography convention, solar altitude -4°.
     // Registered once below; times are geometric estimates, not predicted colours.
+    const t=SunCalc.getTimes(noon,location.latitude,location.longitude);
     return {
       sunrise:epoch(t.sunrise),sunset:epoch(t.sunset),
-      sunriseGolden:[epoch(blue.skyBlueMorning),epoch(t.goldenHourEnd)],
-      sunsetGolden:[epoch(t.goldenHour),epoch(blue.skyBlueEvening)],
-      sunriseBlue:[epoch(t.dawn),epoch(blue.skyBlueMorning)],
-      sunsetBlue:[epoch(blue.skyBlueEvening),epoch(t.dusk)],
+      sunriseGolden:[epoch(t.skyBlueMorning),epoch(t.goldenHourEnd)],
+      sunsetGolden:[epoch(t.goldenHour),epoch(t.skyBlueEvening)],
+      sunriseBlue:[epoch(t.dawn),epoch(t.skyBlueMorning)],
+      sunsetBlue:[epoch(t.skyBlueEvening),epoch(t.dusk)],
       sunriseGlow:[epoch(t.dawn),epoch(t.sunrise)],sunsetGlow:[epoch(t.sunset),epoch(t.dusk)]
     };
   }
