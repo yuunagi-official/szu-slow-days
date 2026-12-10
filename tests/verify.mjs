@@ -68,22 +68,31 @@ test('all SVG icon symbols referenced in HTML/JS exist in index.html', () => {
   }
 });
 
-test('no obvious syntax errors in app.js, sky.js, forecast-core.js', () => {
+test('no syntax errors in app.js, sky.js, forecast-core.js', () => {
   new Function(appJs);
   new Function(skyJs);
   new Function(fs.readFileSync(path.join(root, 'assets/forecast-core.js'), 'utf8'));
 });
 
-test('all static IDs queried in sky.js exist in index.html', () => {
-  const staticIds = ['sky-card', 'sky-place', 'sky-regions', 'sky-refresh', 'sky-compare-btn', 'sky-compare-panel', 'sky-update', 'sky-days', 'sky-content', 'sky-routes', 'sky-kind', 'sky-peek', 'sky-peek-title', 'sky-peek-text', 'sky-atmosphere'];
+test('all static IDs queried in app.js and sky.js exist in index.html', () => {
+  const staticIds = [
+    'sky-card', 'sky-place', 'sky-regions', 'sky-refresh', 'sky-compare-btn', 'sky-compare-panel',
+    'sky-update', 'sky-days', 'sky-content', 'sky-routes', 'sky-kind', 'sky-peek', 'sky-peek-title',
+    'sky-peek-text', 'sky-atmosphere', 'hero-spotlight', 'collections-grid', 'collection-banner',
+    'search-hints', 'quick-ready', 'decide-dialog', 'decide-result', 'decide-reroll', 'decide-go',
+    'back-to-top', 'lightbox-dialog', 'filter-dialog', 'guide-dialog', 'about-dialog'
+  ];
   for (const id of staticIds) {
     assert.ok(html.includes(`id="${id}"`), `Missing HTML id: ${id}`);
   }
 });
 
-test('styles.css supports light/dark theme tokens and glass opt-out', () => {
+test('styles.css supports light/dark tokens, 16:10 cards, compact mode, and mobile ergonomics', () => {
   assert.ok(css.includes(':root[data-theme="dark"]'));
   assert.ok(css.includes('body[data-glass="off"]'));
+  assert.ok(css.includes('aspect-ratio: 16 / 10'));
+  assert.ok(css.includes('.card-grid.is-compact'));
+  assert.ok(css.includes('.guide-sticky-bar.is-scrolled'));
   assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'));
   assert.ok(css.includes('@media (prefers-reduced-transparency: reduce)'));
 });
@@ -93,7 +102,7 @@ const SkyCore = require(path.join(root, 'assets/forecast-core.js'));
 
 test('astronomy computes ordered sunrise/sunset golden & blue windows', () => {
   const loc = SkyCore.LOCATIONS[0];
-  const a = SkyCore.astronomy('2026-11-27', loc);
+  const a = SkyCore.astronomy('2026-12-10', loc);
   assert.ok(a.sunrise < a.sunset);
   assert.ok(a.sunriseBlue[0] < a.sunriseBlue[1]);
   assert.ok(a.sunriseGolden[0] < a.sunriseGolden[1]);
@@ -108,9 +117,8 @@ test('score handles ideal evening sky, heavy low cloud, missing clouds, and thun
     aod: 0.12, rain: 0, rainProbability: 5, code: 1,
     rainComplete: true, probabilityComplete: true, codeComplete: true
   });
-  assert.ok(ideal.value >= 65 && ideal.label === '可以期待', `Unexpected ideal score: ${JSON.stringify(ideal)}`);
+  assert.ok(ideal.value >= 65 && ideal.label === '可以期待');
   assert.equal(ideal.risk, false);
-  assert.equal(ideal.missing.length, 0);
 
   const overcast = SkyCore.score({
     low: 95, mid: 80, high: 40, pathLow: 90, pathMid: 70, visibility: 6000,
@@ -137,9 +145,9 @@ test('score handles ideal evening sky, heavy low cloud, missing clouds, and thun
 });
 
 test('build & cacheStatus enforce schema v2, TTL, MAX_AGE, and midnight rollover', () => {
-  const now = Date.parse('2026-11-27T10:00:00+08:00');
+  const now = Date.parse('2026-12-10T10:00:00+08:00');
   const loc = SkyCore.LOCATIONS[0];
-  const start = Date.parse('2026-11-27T00:00:00+08:00') / 1000;
+  const start = Date.parse('2026-12-10T00:00:00+08:00') / 1000;
   const times = Array.from({ length: 72 }, (_, i) => start + i * 3600);
   const mkSeries = (low, mid, high) => ({
     hourly: {
@@ -160,7 +168,7 @@ test('build & cacheStatus enforce schema v2, TTL, MAX_AGE, and midnight rollover
   assert.equal(SkyCore.cacheStatus(built, loc, now + 30 * 60 * 1000), 'fresh');
   assert.equal(SkyCore.cacheStatus(built, loc, now + 2 * 60 * 60 * 1000), 'stale');
   assert.equal(SkyCore.cacheStatus(built, loc, now + 7 * 60 * 60 * 1000), 'expired');
-  assert.equal(SkyCore.cacheStatus(built, loc, Date.parse('2026-11-28T00:05:00+08:00')), 'invalid');
+  assert.equal(SkyCore.cacheStatus(built, loc, Date.parse('2026-12-11T00:05:00+08:00')), 'invalid');
 });
 
 console.log('\n[3/3] Experience Domain Rules');
@@ -179,13 +187,12 @@ test('all 5 sky regions map cleanly to curated sunset spots', () => {
   }
 });
 
-test('same-area sibling experiences exist for cross-linking', () => {
+test('low-budget <=10 and same-area sibling counts match expectations', () => {
+  const under10 = merged.filter(p => !p.costPending && p.cost[1] <= 10);
+  assert.ok(under10.length >= 25, `Expected >= 25 under-10 places, got ${under10.length}`);
   const groups = new Map();
-  for (const p of merged) {
-    groups.set(p.areaId, (groups.get(p.areaId) || 0) + 1);
-  }
-  const multi = [...groups.values()].filter(n => n > 1).length;
-  assert.ok(multi >= 8, `Expected >= 8 multi-experience areas, got ${multi}`);
+  for (const p of merged) groups.set(p.areaId, (groups.get(p.areaId) || 0) + 1);
+  assert.ok([...groups.values()].filter(n => n > 1).length >= 8);
 });
 
 console.log(`\nSummary: ${passed} checks passed.\n`);

@@ -1,4 +1,4 @@
-/* 深大出走 · three real views, browser-local data, no business API */
+/* 深大出走 · Consumer-grade slow outing guide · browser-local data, no business API */
 (() => {
   'use strict';
   const $ = (s, root = document) => root.querySelector(s);
@@ -12,27 +12,73 @@
     const part = type => parts.find(p => p.type === type).value;
     return `${part('year')}-${part('month')}-${part('day')}`;
   };
-  const localHour = (date = new Date()) => {
-    const h = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', hour12: false }).format(date);
-    return Number(h) % 24;
-  };
+  const localHour = (date = new Date()) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', hour12: false }).format(date)) % 24;
 
   let today = localDate();
   const types = { nature: '自然绿地', campus: '校园走走', market: '超市与市场', food: '街巷逛吃', culture: '文化生活' };
   const categories = { all: '全部', sunset: '看晚霞', indoor: '室内避雨', walk: '散步', run: '慢跑', sea: '海边', green: '绿地', food: '逛吃', culture: '文化', campus: '校园' };
   const districts = ['南山', '福田', '宝安', '龙华', '光明', '龙岗', '罗湖', '盐田', '坪山'];
   const skyRegions = { yuehai: '粤海·深圳湾', qianhai: '前海石', xiwan: '西湾红树林', lixin: '立新湖', shiyan: '石岩湖' };
+  const hotQueries = ['学府路', '深圳湾', '树荫', '室内避雨', '书店', '看海', '湖边', '免费'];
+
+  const COLLECTIONS = [
+    {
+      id: 'near30',
+      title: '下课就能走 · 30分校边放空',
+      subtitle: '不折腾交通，课间或傍晚随时出门',
+      preferredPlace: 'lixiang-shade',
+      patch: { category: 'all', commute: '30', budget: 'any', lowCommerce: true, readyOnly: true }
+    },
+    {
+      id: 'sea-dusk',
+      title: '看海吹风与晚霞清单',
+      subtitle: '深圳湾、前海石与西湾海岸线',
+      preferredPlace: 'bay-sunrise-short-stay',
+      patch: { category: 'sea', commute: 'any', budget: 'any', lowCommerce: true }
+    },
+    {
+      id: 'rainy-indoor',
+      title: '下雨和烈日 · 室内书房与展馆',
+      subtitle: '有空调有遮蔽，安静看展或读几页书',
+      preferredPlace: 'hexiangning-one-gallery',
+      patch: { category: 'indoor', commute: 'any', budget: 'any', lowCommerce: true }
+    },
+    {
+      id: 'friendly-runs',
+      title: '不卷配速 · 10 条友好慢跑绿道',
+      subtitle: '公园环路与滨水碧道，随时折返',
+      preferredPlace: 'jog-dashahe-lower',
+      patch: { category: 'run', commute: 'any', budget: 'any', lowCommerce: true }
+    },
+    {
+      id: 'under10',
+      title: '十元以内 · 轻预算散心',
+      subtitle: '免票公园、湖岸与免费公共空间',
+      preferredPlace: 'talent-liuhua',
+      patch: { category: 'all', commute: 'any', budget: '10', lowCommerce: true, readyOnly: true }
+    },
+    {
+      id: 'local-eats',
+      title: '避开网红店 · 老街与社区逛吃',
+      subtitle: '学府路、蛇口老街、居民市场与家常小店',
+      preferredPlace: 'xuefu-street-after-class',
+      fallbackPhotoId: 'shuiwei-01',
+      patch: { category: 'food', commute: 'any', budget: 'any', lowCommerce: true }
+    }
+  ];
+
   const defaults = {
     category: 'all', query: '', district: 'any', commute: 'any', budget: 'any',
     date: today, skyRegion: 'all', forecastMode: '', lowCommerce: true,
-    untriedOnly: false, noReserve: false, readyOnly: false, sort: 'recommended'
+    untriedOnly: false, noReserve: false, readyOnly: false, sort: 'recommended', collection: ''
   };
   const preferenceKeys = ['commute', 'budget', 'district', 'lowCommerce', 'untriedOnly', 'noReserve', 'readyOnly'];
   const storageKey = 'szu-slow-days:v1';
   const recommendationKey = 'szu-slow-days:last-recommendation';
-  const historyKey = 'szu-flow-v2';
+  const recentKey = 'szu-recent:v1';
+  const historyKey = 'szu-flow-v3';
 
-  // Glass & Theme preferences
+  // Preferences: Glass, Theme, Layout, Recent Searches
   let glassEnabled = true;
   try { glassEnabled = localStorage.getItem('szu-glass:v1') !== 'off'; } catch {}
   document.body.setAttribute('data-glass', glassEnabled ? 'on' : 'off');
@@ -55,7 +101,22 @@
     return globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches || false;
   }
 
-  // Local user data (backward-compatible with szu-slow-days:v1)
+  let layoutMode = 'cards';
+  try { if (localStorage.getItem('szu-layout:v1') === 'compact') layoutMode = 'compact'; } catch {}
+
+  let recentQueries = [];
+  try {
+    const rq = JSON.parse(localStorage.getItem(recentKey) || '[]');
+    if (Array.isArray(rq)) recentQueries = rq.filter(x => typeof x === 'string' && x.trim()).slice(0, 5);
+  } catch {}
+  function pushRecentQuery(q) {
+    const clean = String(q || '').trim();
+    if (clean.length < 2) return;
+    recentQueries = [clean, ...recentQueries.filter(x => x !== clean)].slice(0, 5);
+    try { localStorage.setItem(recentKey, JSON.stringify(recentQueries)); } catch {}
+  }
+
+  // User data (100% backward compatible with szu-slow-days:v1)
   let stored = {};
   try { stored = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch {}
   const readSet = value => new Set(Array.isArray(value) ? value.filter(x => typeof x === 'string') : []);
@@ -76,13 +137,14 @@
       query: typeof value.query === 'string' ? value.query.slice(0, 80) : '',
       district: districts.includes(value.district) ? value.district : 'any',
       commute: ['any', '30', '45', '60', '90', '120'].includes(String(value.commute)) ? String(value.commute) : 'any',
-      budget: ['any', '30', '60', '120'].includes(String(value.budget)) ? String(value.budget) : 'any',
+      budget: ['any', '10', '30', '60', '120'].includes(String(value.budget)) ? String(value.budget) : 'any',
       date: /^\d{4}-\d{2}-\d{2}$/.test(value.date || '') && value.date >= today ? value.date : today,
       lowCommerce: value.lowCommerce !== false,
       untriedOnly: value.untriedOnly === true,
       noReserve: value.noReserve === true,
       readyOnly: value.readyOnly === true,
-      sort: ['recommended', 'near', 'cheap', 'short'].includes(value.sort) ? value.sort : 'recommended'
+      sort: ['recommended', 'near', 'cheap', 'short'].includes(value.sort) ? value.sort : 'recommended',
+      collection: COLLECTIONS.some(c => c.id === value.collection) ? value.collection : ''
     };
   }
 
@@ -94,6 +156,9 @@
     moment: 'any'
   };
   const viewScroll = { discover: 0, explore: 0, saved: 0 };
+  const decideState = { time: 'any', vibe: 'any', currentId: null };
+  let spotlightId = null;
+
   let places = [], photos = [], photoMap = new Map(), placeMap = new Map(), areaSiblings = new Map();
   let recommendationIds = [], eventsReady = false, initializing = false;
   let overlay = null, draft = null, pendingFilterApply = null, returnFocus = null, returnGuideId = null;
@@ -128,7 +193,7 @@
     toastTimer = setTimeout(() => { $('#toast').hidden = true; undoAction = null; }, undo ? 6000 : 2600);
   }
 
-  // Format helpers
+  // Format & Domain Helpers
   const nameOf = p => p.officialName || p.name;
   const isIndoor = p => /室内/.test(p.comfort?.shade || '');
   const isWater = p => (p.moods || []).some(m => m === 'sea' || m === 'lake' || m === 'water');
@@ -152,25 +217,25 @@
     if (lastSkySignal && lastSkySignal.mode === 'sunset' && !lastSkySignal.ended && lastSkySignal.value >= 65 && hour >= 13 && hour < 19) {
       eyebrow.textContent = `今天 ${lastSkySignal.locationName} 晚霞参考 ${lastSkySignal.value} 分`;
       title.textContent = '傍晚留一点时间给天空？';
-      sub.textContent = `约 ${lastSkySignal.sunsetClock} 日落，也可以先在附近慢走或慢跑。`;
+      sub.textContent = `约 ${lastSkySignal.sunsetClock} 日落，也可以先在附近慢走、吹海风或找间书房。`;
       return;
     }
     if (hour >= 5 && hour < 11) {
       eyebrow.textContent = '清晨的风还没有晒热';
       title.textContent = '上午，想去哪里走走？';
-      sub.textContent = '趁着树荫和清爽空气，散散步、跑一段，或找间安静书房。';
+      sub.textContent = '从深大粤海出发，趁着树荫和清爽空气，散散步、跑一段，或找间安静书房。';
     } else if (hour >= 11 && hour < 15) {
       eyebrow.textContent = '正午别急着赶路';
       title.textContent = '午后，找一处慢慢待';
-      sub.textContent = '有树荫、有室内展馆，也可以顺路吃一顿平常午饭。';
+      sub.textContent = '有树荫公园、室内展馆与书房，也可以顺路吃一顿平常午饭。';
     } else if (hour >= 15 && hour < 19) {
       eyebrow.textContent = '光线正在慢慢变软';
       title.textContent = '傍晚，想去哪里？';
       sub.textContent = '下课后走一小段，吹吹海风，看看今天的天色。';
     } else {
       eyebrow.textContent = '给忙碌的一天留点空白';
-      title.textContent = '明天，想去哪里？';
-      sub.textContent = '先存几处顺眼的地方，等有空的时候随时出发。';
+      title.textContent = '下一次空闲，想去哪里？';
+      sub.textContent = '从深大粤海出发，收录 100 处经过核验的公园、海岸、绿道、书房与老街巷。';
     }
   }
 
@@ -227,7 +292,7 @@
         p.sunset ? '晚霞 黄昏 夕照 余晖' : '',
         p.sunset?.kind === 'sunset' ? '日落 夕阳' : '',
         isIndoor(p) ? '室内 避雨 雨天 下雨 空调 躲雨' : '',
-        p.cost[0] === 0 && p.cost[1] <= 10 ? '免费 零元 低预算' : '',
+        !p.costPending && p.cost[1] <= 10 ? '免费 零元 低预算 十元' : '',
         (p.moods || []).includes('sea') ? '海边 看海 海风' : '',
         (p.moods || []).includes('lake') || (p.moods || []).includes('water') ? '湖边 湖畔 河岸 水边' : '',
         p.type === 'campus' ? '学校 大学 校园' : '',
@@ -242,6 +307,7 @@
     return (p.type === 'nature' ? 70 : p.type === 'campus' ? 55 : 35)
       - p.travel[1] * 0.35
       + ((p.moods || []).includes('green') ? 8 : 0)
+      + ((p.photoIds || []).length ? 3 : 0)
       - (p.activity === 'run' ? 8 : 0)
       - (p.curation?.commerce === 'high' ? 35 : p.curation?.commerce === 'mixed' ? 6 : 0);
   }
@@ -265,9 +331,7 @@
         const limit = Math.floor(4294967296 / (i + 1)) * (i + 1), value = new Uint32Array(1);
         do { crypto.getRandomValues(value); } while (value[0] >= limit);
         j = value[0] % (i + 1);
-      } else {
-        j = Math.floor(Math.random() * (i + 1));
-      }
+      } else j = Math.floor(Math.random() * (i + 1));
       [out[i], out[j]] = [out[j], out[i]];
     }
     return out;
@@ -279,6 +343,7 @@
       if (moment === 'near') return p.travel[1] <= 30;
       if (moment === 'water') return isWater(p);
       if (moment === 'indoor') return isIndoor(p);
+      if (moment === 'budget') return !p.costPending && p.cost[1] <= 10;
       if (moment === 'untried') return !tried.has(p.id);
       return true;
     });
@@ -304,6 +369,7 @@
     const out = [], areas = new Set();
     const add = p => { if (p && !areas.has(group(p)) && out.length < n) { out.push(p); areas.add(group(p)); } };
     if (state.moment === 'any') {
+      candidates.filter(p => (p.photoIds || []).length && p.type === 'nature').slice(0, 1).forEach(add);
       candidates.filter(p => p.type === 'nature').slice(0, 2).forEach(add);
       add(candidates.find(p => p.type !== 'nature' && !areas.has(group(p))));
     }
@@ -315,7 +381,7 @@
     return recommendationIds.map(id => placeMap.get(id));
   }
 
-  // Bespoke Bookplate Cover for places without photographs
+  // Horizontal 16:10 Bookplate Covers
   function bookplateTone(p) {
     if (p.sunset) return 'sunset';
     if (p.activity === 'run') return 'run';
@@ -324,25 +390,13 @@
     return p.type || 'nature';
   }
   function bookplateSvg(tone) {
-    if (tone === 'sea') {
-      return '<svg class="bookplate-art" viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-10 112q20-12 40 0t40 0 40 0 40 0M-10 128q20-12 40 0t40 0 40 0 40 0M-10 144q20-12 40 0t40 0 40 0 40 0" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="92" cy="46" r="18" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
-    }
-    if (tone === 'lake') {
-      return '<svg class="bookplate-art" viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><ellipse cx="88" cy="126" rx="46" ry="18" fill="none" stroke="currentColor" stroke-width="1.1"/><ellipse cx="88" cy="126" rx="28" ry="10" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M12 108h96" stroke="currentColor" stroke-width=".9" stroke-dasharray="3 4"/></svg>';
-    }
-    if (tone === 'sunset') {
-      return '<svg class="bookplate-art" viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="88" cy="110" r="28" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M0 118h120M14 132h92M28 144h64" stroke="currentColor" stroke-width="1"/></svg>';
-    }
-    if (tone === 'run') {
-      return '<svg class="bookplate-art" viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-10 146C24 128 34 104 66 98s44-22 64-52" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="5 4"/><path d="M-10 156C28 138 40 114 72 108s44-22 64-52" fill="none" stroke="currentColor" stroke-width=".9"/></svg>';
-    }
-    if (tone === 'culture') {
-      return '<svg class="bookplate-art" viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M54 160V94a30 30 0 0 1 60 0v66" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M68 160v-58a16 16 0 0 1 32 0v58" fill="none" stroke="currentColor" stroke-width=".9"/></svg>';
-    }
-    if (tone === 'food' || tone === 'market') {
-      return '<svg class="bookplate-art" viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="96" cy="126" r="34" fill="none" stroke="currentColor" stroke-width="1.1"/><circle cx="96" cy="126" r="20" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="3 3"/></svg>';
-    }
-    return '<svg class="bookplate-art" viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M120 74c-40 6-66 36-74 86M120 100c-26 6-44 26-50 60" fill="none" stroke="currentColor" stroke-width="1.1"/><circle cx="96" cy="134" r="38" fill="none" stroke="currentColor" stroke-width=".9"/></svg>';
+    if (tone === 'sea') return '<svg class="bookplate-art" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-10 92q30-14 60 0t60 0 60 0 60 0 60 0M-10 112q30-14 60 0t60 0 60 0 60 0 60 0M-10 132q30-14 60 0t60 0 60 0 60 0 60 0" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="196" cy="40" r="22" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
+    if (tone === 'lake') return '<svg class="bookplate-art" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><ellipse cx="182" cy="112" rx="72" ry="24" fill="none" stroke="currentColor" stroke-width="1.1"/><ellipse cx="182" cy="112" rx="44" ry="14" fill="none" stroke="currentColor" stroke-width="1"/><path d="M16 94h208" stroke="currentColor" stroke-width=".9" stroke-dasharray="4 5"/></svg>';
+    if (tone === 'sunset') return '<svg class="bookplate-art" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="182" cy="88" r="36" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M0 98h240M28 114h184M62 128h116" stroke="currentColor" stroke-width="1"/></svg>';
+    if (tone === 'run') return '<svg class="bookplate-art" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-10 132C46 112 72 78 134 72s74-24 114-58" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="6 4"/><path d="M-10 144C52 124 80 90 142 84s74-24 114-58" fill="none" stroke="currentColor" stroke-width=".9"/></svg>';
+    if (tone === 'culture') return '<svg class="bookplate-art" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M132 150V74a44 44 0 0 1 88 0v76" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M150 150V82a26 26 0 0 1 52 0v68" fill="none" stroke="currentColor" stroke-width=".9"/></svg>';
+    if (tone === 'food' || tone === 'market') return '<svg class="bookplate-art" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="192" cy="96" r="46" fill="none" stroke="currentColor" stroke-width="1.1"/><circle cx="192" cy="96" r="28" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="3 4"/></svg>';
+    return '<svg class="bookplate-art" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M240 42c-66 10-108 42-128 108M240 76c-46 10-76 34-90 74" fill="none" stroke="currentColor" stroke-width="1.1"/><circle cx="194" cy="118" r="54" fill="none" stroke="currentColor" stroke-width=".9"/></svg>';
   }
   function bookplateIcon(tone) {
     const map = { sea: 'sea', lake: 'sea', sunset: 'sunset', run: 'run', culture: 'book', food: 'food', market: 'food', campus: 'pin', nature: 'leaf' };
@@ -355,18 +409,25 @@
     return { photo: ph || null, reference: !!ph && !!p.photoReference, caption: p.photoNote || ph?.caption || '实景待补' };
   }
 
+  function responsivePhotoImg(photo, caption, eager = false, extraAttr = '') {
+    const variants = (photo.variants || []).slice();
+    const srcsetParts = [...variants.map(v => `${esc(v.file)} ${v.width}w`), `${esc(photo.file)} ${photo.width}w`];
+    const fallbackSrc = variants.find(v => v.width >= 640)?.file || photo.file;
+    return `<img src="${esc(fallbackSrc)}" srcset="${srcsetParts.join(', ')}" sizes="(max-width: 760px) calc(100vw - 30px), (max-width: 1080px) 46vw, 380px"${extraAttr} width="${photo.width}" height="${photo.height}" alt="${esc(caption)}" loading="${eager ? 'eager' : 'lazy'}" decoding="async">`;
+  }
+
   function media(p, guide = false, eager = false) {
     const { photo, reference, caption } = photoInfo(p);
     if (!photo) {
       const tone = bookplateTone(p);
       const shortName = nameOf(p).replace(/（.*?）/g, '');
-      return `<div class="bookplate tone-${esc(tone)}" role="img" aria-label="${esc(nameOf(p))}，实景照片待补">${bookplateSvg(tone)}<div class="bookplate-top"><span class="bookplate-district">${esc(p.district)}</span>${bookplateIcon(tone)}</div><div class="bookplate-center">${esc(shortName)}</div><span class="bookplate-foot">${esc(types[p.type])} · 实景待补</span></div>`;
+      return `<div class="bookplate tone-${esc(tone)}" role="img" aria-label="${esc(nameOf(p))}，实景照片待补">${bookplateSvg(tone)}<div class="bookplate-center">${esc(shortName)}</div><span class="bookplate-foot"><span>${esc(p.district)} · 实景待补</span>${bookplateIcon(tone)}</span></div>`;
     }
-    const variants = !guide && (photo.variants || []).length ? photo.variants : null;
-    const src = variants ? variants[0].file : photo.file;
-    const responsive = variants ? ` srcset="${variants.map(v => `${esc(v.file)} ${v.width}w`).join(', ')}" sizes="(max-width:350px) 88px, (max-width:760px) 104px, 108px"` : '';
-    const extraAttr = guide ? ` id="guide-hero-img" data-lightbox-src="${esc(photo.file)}" data-lightbox-caption="${esc(caption)}"` : '';
-    return `<img src="${esc(src)}"${responsive}${extraAttr} width="${photo.width}" height="${photo.height}" alt="${esc(caption)}" loading="${eager ? 'eager' : 'lazy'}" decoding="async">${guide ? `<span class="guide-photo-caption" id="guide-hero-caption">${esc(caption)}</span>` : reference ? '<span class="photo-reference">同片区参考图</span>' : ''}`;
+    if (guide) {
+      const extraAttr = ` id="guide-hero-img" data-lightbox-src="${esc(photo.file)}" data-lightbox-caption="${esc(caption)}"`;
+      return `<img src="${esc(photo.file)}"${extraAttr} width="${photo.width}" height="${photo.height}" alt="${esc(caption)}" loading="eager" decoding="async"><span class="guide-photo-caption" id="guide-hero-caption">${esc(caption)}</span>`;
+    }
+    return `${responsivePhotoImg(photo, caption, eager)}${reference ? '<span class="photo-reference">同片区参考图</span>' : ''}`;
   }
 
   function amapLinks(p, platform) {
@@ -387,50 +448,123 @@
     };
   }
 
+  function coverSaveButton(p) {
+    const yes = bookmarks.has(p.id);
+    return `<button type="button" class="cover-save-btn" data-save="${esc(p.id)}" aria-label="${yes ? '取消想去：' : '收藏想去：'}${esc(nameOf(p))}" aria-pressed="${yes}">${icon('heart')}</button>`;
+  }
   function saveButton(p) {
     const yes = bookmarks.has(p.id);
     return `<button type="button" class="save-button" data-save="${esc(p.id)}" aria-label="${yes ? '取消想去：' : '收藏想去：'}${esc(nameOf(p))}" aria-pressed="${yes}">${icon('heart')}<span>${yes ? '已想去' : '想去'}</span></button>`;
   }
-
   function triedButton(p) {
     const yes = tried.has(p.id);
     return `<button type="button" class="tried-button" data-tried-toggle="${esc(p.id)}" aria-label="${yes ? '取消去过标记：' : '标记去过：'}${esc(nameOf(p))}" aria-pressed="${yes}">${icon('check')}<span>${yes ? '已去过' : '去过'}</span></button>`;
   }
-
   function mapAction(p, guide = false) {
     if (p.navigation?.kind === 'verify') {
       return `<a class="${guide ? 'primary-button' : 'map-link'}" href="${safeUrl(p.navigation.url || p.access.url)}" target="_blank" rel="noopener noreferrer">${esc(p.navigation.label || '先确认集合点')} ↗</a>`;
     }
-    return `<a class="${guide ? 'primary-button' : 'map-link'}" data-map href="${esc(amapLinks(p).primary)}" aria-label="高德导航到${esc(p.entrance)}">${icon('nav')}${guide ? '打开高德导航' : '高德导航'}</a>`;
+    return `<a class="${guide ? 'primary-button' : 'map-link'}" data-map href="${esc(amapLinks(p).primary)}" aria-label="高德导航到${esc(p.entrance)}">${icon('nav')}${guide ? '打开高德导航' : '导航'}</a>`;
   }
-
   function entryLinks(p) {
+    const inviteBtn = `<button type="button" class="invite-copy-btn" data-copy-invite="${esc(p.id)}">${icon('share')}<span>复制行程发朋友</span></button>`;
     if (p.navigation?.kind === 'verify') {
-      return `<div class="guide-entry-links"><a href="${safeUrl(p.navigation.url || p.access.url)}" target="_blank" rel="noopener noreferrer">${esc(p.navigation.label)} ↗</a></div>`;
+      return `<div class="guide-entry-links"><a href="${safeUrl(p.navigation.url || p.access.url)}" target="_blank" rel="noopener noreferrer">${esc(p.navigation.label)} ↗</a>${inviteBtn}</div>`;
     }
     const alts = (p.mapAlternatives || []).length
       ? `<div class="map-alternatives"><span>也可以选</span>${p.mapAlternatives.map(a => `<a data-map href="${esc(amapLinks({ ...p, mapKeyword: a.keyword, entrance: a.name }).primary)}">${esc(a.name)} ${icon('nav')}</a>`).join('')}</div>`
       : '';
-    return `<div class="guide-entry-links"><a href="${safeUrl(amapLinks(p).web)}" target="_blank" rel="noopener noreferrer">高德网页版 ↗</a></div>${alts}`;
+    return `<div class="guide-entry-links"><a href="${safeUrl(amapLinks(p).web)}" target="_blank" rel="noopener noreferrer">高德网页版 ↗</a>${inviteBtn}</div>${alts}`;
   }
 
   function cardTitle(title) {
     const chars = [...String(title || '')];
     if (chars.length <= 1) return `${esc(title)}<span class="card-title-arrow" aria-hidden="true">→</span>`;
-    const head = chars.slice(0, -1).join('');
-    const last = chars[chars.length - 1];
-    return `${esc(head)}<span class="card-title-tail">${esc(last)}<span class="card-title-arrow" aria-hidden="true">→</span></span>`;
+    return `${esc(chars.slice(0, -1).join(''))}<span class="card-title-tail">${esc(chars[chars.length - 1])}<span class="card-title-arrow" aria-hidden="true">→</span></span>`;
   }
 
   function card(p, index = 0, date = today, showNote = false) {
     const status = dayStatus(p, date);
+    const kindLabel = p.activity === 'run' ? `慢跑 ${runDistance(p)}` : types[p.type];
     const badges = [
       p.sunset ? '<span class="badge badge-sunset">可看晚霞</span>' : '',
       isIndoor(p) ? '<span class="badge badge-indoor">室内避雨</span>' : '',
-      tried.has(p.id) ? '<span class="badge badge-tried">去过</span>' : ''
+      tried.has(p.id) ? '<span class="badge badge-tried">已去过</span>' : '',
+      status.code !== 'open' ? `<span class="badge badge-status">${esc(status.label)}</span>` : ''
     ].filter(Boolean).join('');
     const noteText = showNote ? (notes.get(p.id) || '').trim() : '';
-    return `<article class="place-card" data-place="${esc(p.id)}"><a class="card-open" href="#place=${encodeURIComponent(p.id)}" data-guide="${esc(p.id)}"><div class="card-image">${media(p, false, index === 0)}</div><div class="card-info"><div class="card-kicker"><span>${esc(p.district)}</span><span>${p.activity === 'run' ? '慢跑 · ' + runDistance(p) : esc(types[p.type])}</span></div><h3>${cardTitle(nameOf(p))}</h3>${badges ? `<div class="card-badges">${badges}</div>` : ''}<p class="card-lead">${esc(shortIntro(p))}</p>${noteText ? `<p class="card-user-note">笔记：${esc(noteText)}</p>` : ''}<div class="card-facts"><span>单程约 ${compactDuration(p.travel)}</span><span class="fare">${p.costPending ? '费用待核' : fare(p.cost)}</span></div><small class="card-stay">建议停留 ${duration(p.stay)}</small>${status.code !== 'open' ? `<p class="card-condition">${esc(status.label)}</p>` : p.travel[1] > 90 ? '<p class="card-condition">较远，留足往返时间</p>' : ''}</div></a><div class="card-footer">${saveButton(p)}${mapAction(p)}</div></article>`;
+    return `<article class="place-card" data-place="${esc(p.id)}">
+      <div class="card-cover-wrap">
+        <a class="card-cover-link" href="#place=${encodeURIComponent(p.id)}" data-guide="${esc(p.id)}" tabindex="-1" aria-hidden="true">${media(p, false, index < 3)}</a>
+        <span class="card-cover-pill">${esc(p.district)} · ${esc(kindLabel)}</span>
+        ${coverSaveButton(p)}
+      </div>
+      <a class="card-body" href="#place=${encodeURIComponent(p.id)}" data-guide="${esc(p.id)}">
+        <h3>${cardTitle(nameOf(p))}</h3>
+        ${badges ? `<div class="card-badges">${badges}</div>` : ''}
+        <p class="card-lead">${esc(shortIntro(p))}</p>
+        ${noteText ? `<p class="card-user-note">笔记：${esc(noteText)}</p>` : ''}
+        <span class="card-stay-line">建议停留 ${duration(p.stay)}${p.travel[1] > 90 ? ' · 路程较远' : ''}</span>
+      </a>
+      <div class="card-footer">
+        <div class="card-meta"><span>单程 ${compactDuration(p.travel)}</span><span>·</span><span class="fare">${p.costPending ? '费用待核' : fare(p.cost)}</span></div>
+        ${mapAction(p)}
+      </div>
+    </article>`;
+  }
+
+  // Desktop Hero Spotlight Postcard
+  function pickSpotlight(force = false) {
+    const photoPool = places.filter(p =>
+      dayStatus(p, today).actionable && p.curation?.commerce !== 'high' && p.curation?.discovery !== false &&
+      selectedPhotos(p).length > 0 && !p.photoReference
+    );
+    if (!photoPool.length) return null;
+    if (!force && spotlightId && photoPool.some(p => p.id === spotlightId)) return placeMap.get(spotlightId);
+    const others = photoPool.filter(p => p.id !== spotlightId);
+    const picked = shuffled(others.length ? others : photoPool)[0];
+    spotlightId = picked.id;
+    return picked;
+  }
+
+  function renderSpotlight(force = false) {
+    const box = $('#hero-spotlight');
+    if (!box) return;
+    const p = pickSpotlight(force);
+    if (!p) { box.hidden = true; return; }
+    box.hidden = false;
+    const { photo, caption } = photoInfo(p);
+    box.innerHTML = `<button type="button" class="spotlight-refresh" data-refresh-spotlight aria-label="换一张实景明信片" title="换一张">${icon('refresh')}</button>
+      <a class="spotlight-link" href="#place=${encodeURIComponent(p.id)}" data-guide="${esc(p.id)}">
+        <img src="${esc(photo.file)}" alt="${esc(caption)}" loading="eager" decoding="async">
+        <div class="spotlight-scrim" aria-hidden="true"></div>
+        <span class="spotlight-top-tag">今日深圳实景 · ${esc(p.district)}</span>
+        <div class="spotlight-content">
+          <div class="spotlight-meta"><span>${esc(types[p.type])}</span><span>·</span><span>单程约 ${compactDuration(p.travel)}</span><span>·</span><span>${p.costPending ? '费用待核' : fare(p.cost)}</span></div>
+          <h3>${esc(nameOf(p))}</h3>
+          <p>${esc(shortIntro(p))}</p>
+          <div class="spotlight-foot"><span>${esc(p.playTitle || '慢慢待一会儿')}</span><span class="spotlight-cta">看详情 →</span></div>
+        </div>
+      </a>`;
+  }
+
+  function renderCollections() {
+    const grid = $('#collections-grid');
+    if (!grid || !places.length) return;
+    grid.innerHTML = COLLECTIONS.map(col => {
+      const matched = places.filter(p => match(p, cleanFilters({ ...defaults, ...col.patch })));
+      const pref = placeMap.get(col.preferredPlace);
+      const coverPlace = (pref && selectedPhotos(pref).length ? pref : null) || matched.find(p => selectedPhotos(p).length && !p.photoReference) || matched.find(p => selectedPhotos(p).length);
+      const photo = (coverPlace ? selectedPhotos(coverPlace)[0] : null) || (col.fallbackPhotoId ? photoMap.get(col.fallbackPhotoId) : null);
+      const imgSrc = photo ? (photo.variants?.find(v => v.width >= 640)?.file || photo.file) : '';
+      return `<button type="button" class="collection-card" data-collection="${esc(col.id)}">
+        ${imgSrc ? `<img src="${esc(imgSrc)}" alt="" loading="lazy" decoding="async">` : ''}
+        <div class="collection-scrim" aria-hidden="true"></div>
+        <span class="collection-count">${matched.length} 处</span>
+        <strong>${esc(col.title)}</strong>
+        <small>${esc(col.subtitle)}</small>
+      </button>`;
+    }).join('');
   }
 
   function renderCommuteRings() {
@@ -458,7 +592,7 @@
       filters.budget !== 'any' && ['budget', `¥${filters.budget}以内`],
       filters.date !== today && ['date', `${filters.date.slice(5).replace('-', '/')}出发`],
       filters.noReserve && ['noReserve', '无需预约'],
-      filters.readyOnly && ['readyOnly', '排除已结束／待核实']
+      filters.readyOnly && ['readyOnly', '今天可去']
     ].filter(Boolean);
   }
 
@@ -470,12 +604,14 @@
     const savedCount = places.filter(p => bookmarks.has(p.id)).length;
     $$('[data-saved-count]').forEach(el => { el.textContent = savedCount; el.hidden = savedCount === 0; });
     $('#library-count').textContent = places.length;
+    if ($('#library-count-cta')) $('#library-count-cta').textContent = places.length;
     $('#explore-library-count').textContent = `${places.length}项收录`;
     for (const view of ['discover', 'explore', 'saved']) $(`#${view}-view`).hidden = state.view !== view;
   }
 
   function renderDiscover() {
     updateGreeting();
+    renderSpotlight(false);
     $$('[data-moment]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.moment === state.moment)));
     const recs = recommendations();
     if (recs.length) {
@@ -485,7 +621,19 @@
     }
     const poolSize = discoveryPool(state.moment).length;
     $('#shuffle').disabled = poolSize <= recs.length;
+    renderCollections();
     renderCommuteRings();
+  }
+
+  function renderSearchHints() {
+    const box = $('#search-hints');
+    if (!box) return;
+    if (state.explore.query.trim()) { box.hidden = true; return; }
+    box.hidden = false;
+    const recentHtml = recentQueries.length
+      ? `<span class="hints-label">最近</span>${recentQueries.map(q => `<button type="button" class="hint-chip" data-quick-query="${esc(q)}">${esc(q)}</button>`).join('')}<button type="button" class="hint-clear" id="clear-recent">清空</button>`
+      : `<span class="hints-label">常搜</span>${hotQueries.map(q => `<button type="button" class="hint-chip" data-quick-query="${esc(q)}">${esc(q)}</button>`).join('')}`;
+    box.innerHTML = recentHtml;
   }
 
   function renderExplore() {
@@ -495,13 +643,25 @@
     if ($('#search').value !== f.query) $('#search').value = f.query;
     $('#clear-search').hidden = !f.query;
     $('#sort').value = f.sort;
+    $('#quick-ready').setAttribute('aria-pressed', String(f.readyOnly));
     $$('[data-category]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.category === f.category)));
+    $$('[data-layout]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.layout === layoutMode)));
+    $('#explore-grid').classList.toggle('is-compact', layoutMode === 'compact');
+
+    const activeCol = f.collection ? COLLECTIONS.find(c => c.id === f.collection) : null;
+    const colBanner = $('#collection-banner');
+    if (activeCol) {
+      colBanner.hidden = false;
+      colBanner.innerHTML = `<div><strong>专辑 · ${esc(activeCol.title)}</strong><p>${esc(activeCol.subtitle)}</p></div><button type="button" data-exit-collection>退出专辑</button>`;
+    } else colBanner.hidden = true;
+
+    renderSearchHints();
     $('#filter-count').textContent = active.length;
     $('#filter-count').hidden = !active.length;
-    $('#result-count').textContent = `${matches.length}处`;
+    $('#result-count').textContent = `${matches.length} 处`;
     $('#active-filters').hidden = !active.length;
     $('#active-filters').innerHTML = active.map(([key, label]) => `<button type="button" class="active-filter" data-remove-filter="${key}" aria-label="移除筛选：${esc(label)}">${esc(label)}${icon('close')}</button>`).join('');
-    const sunsetNote = f.category === 'sunset' ? '<span>选开阔的天色，不保证每天有霞。建议日落前30–45分钟到，按当季日落时间安排。</span>' : '';
+    const sunsetNote = f.category === 'sunset' ? '<span>选开阔的天色，不保证每天有霞。建议日落前 30–45 分钟到，按当季日落时间安排。</span>' : '';
     const indoorNote = f.category === 'indoor' ? '<span>室内为主或含室内延伸的去处，雨天和烈日正午更从容；接驳步行仍请带伞。</span>' : '';
     $('#search-summary').hidden = !f.query.trim() && !sunsetNote && !indoorNote;
     $('#search-summary').innerHTML = (f.query.trim() ? `“<strong>${esc(f.query.trim())}</strong>”的搜索结果` : '') + sunsetNote + indoorNote;
@@ -512,7 +672,7 @@
     $('#explore-grid').innerHTML = matches.slice(0, state.limit).map((p, i) => card(p, i, f.date)).join('');
     $('#explore-empty').hidden = matches.length > 0;
     $('#load-more').hidden = matches.length <= state.limit;
-    $('#load-more').textContent = `再看看更多 · 还有${Math.max(0, matches.length - state.limit)}处`;
+    $('#load-more').textContent = `再看看更多 · 还有 ${Math.max(0, matches.length - state.limit)} 处`;
   }
 
   function renderSaved() {
@@ -528,9 +688,7 @@
       const pct = Math.min(100, Math.round((triedList.length / Math.max(1, places.length)) * 100));
       progress.hidden = false;
       progress.innerHTML = `<div class="progress-top"><strong>已走过 ${triedList.length} / ${places.length} 处</strong><span>覆盖 ${coveredDistricts.length} / ${districts.length} 个区 · ${pct}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div><div class="progress-districts">${coveredDistricts.map(d => `<span>${esc(d)}</span>`).join('')}</div>`;
-    } else {
-      progress.hidden = true;
-    }
+    } else progress.hidden = true;
 
     const list = state.savedTab === 'tried' ? triedList : wantList;
     $('#saved-total').textContent = `想去 ${wantList.length} · 去过 ${triedList.length}`;
@@ -539,7 +697,7 @@
       : '最近收藏的在前面，仅保存在当前浏览器。';
     $('#saved-empty').hidden = list.length > 0;
     $('#saved-empty-title').textContent = state.savedTab === 'tried' ? '还没有标记去过的去处' : '把想去的地方，先存起来';
-    $('#saved-empty-desc').textContent = state.savedTab === 'tried' ? '在路线详情里点一下“去过”，慢慢攒下自己的深圳地图。' : '看到喜欢的去处，点一下“想去”就好。';
+    $('#saved-empty-desc').textContent = state.savedTab === 'tried' ? '在路线详情里点一下“去过”，慢慢攒下自己的深圳地图。' : '看到喜欢的去处，点一下卡片右上角红心就好。';
     $('#saved-grid').innerHTML = list.map((p, i) => card(p, i, today, true)).join('');
   }
 
@@ -548,6 +706,62 @@
     if (state.view === 'discover') renderDiscover();
     else if (state.view === 'explore') renderExplore();
     else renderSaved();
+  }
+
+  // Decision Helper ("留白一签")
+  function decidePool() {
+    return places.filter(p => {
+      if (!dayStatus(p, today).actionable || p.curation?.commerce === 'high' || p.curation?.discovery === false) return false;
+      if (decideState.time !== 'any' && p.travel[1] > +decideState.time) return false;
+      if (decideState.vibe === 'green') return ['nature', 'campus'].includes(p.type);
+      if (decideState.vibe === 'water') return isWater(p);
+      if (decideState.vibe === 'indoor') return isIndoor(p);
+      if (decideState.vibe === 'food') return ['food', 'market', 'culture'].includes(p.type);
+      return true;
+    });
+  }
+
+  function rollDecide(avoidCurrent = true) {
+    const pool = decidePool();
+    const resultEl = $('#decide-result'), goBtn = $('#decide-go');
+    $$('[data-decide-time]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.decideTime === decideState.time)));
+    $$('[data-decide-vibe]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.decideVibe === decideState.vibe)));
+    if (!pool.length) {
+      decideState.currentId = null;
+      goBtn.disabled = true;
+      resultEl.innerHTML = '<div class="decide-empty">这个组合下暂时没有今天可安排的去处，放宽一点时间或氛围试试。</div>';
+      return;
+    }
+    const candidates = avoidCurrent && pool.length > 1 ? pool.filter(p => p.id !== decideState.currentId) : pool;
+    const picked = shuffled(candidates)[0];
+    decideState.currentId = picked.id;
+    goBtn.disabled = false;
+    const reasonParts = [
+      picked.travel[1] <= 30 ? '离校很近' : `单程约 ${compactDuration(picked.travel)}`,
+      isIndoor(picked) ? '可室内避雨' : picked.sunset ? '适合看晚霞' : types[picked.type],
+      !picked.costPending && picked.cost[1] <= 10 ? '几乎零成本' : picked.costPending ? '' : `约 ${fare(picked.cost)}`
+    ].filter(Boolean);
+    resultEl.innerHTML = `<div class="decide-card">
+      <div class="decide-card-media">${media(picked, false, true)}</div>
+      <div class="decide-card-info">
+        <span class="decide-reason">${esc(reasonParts.join(' · '))}</span>
+        <h3>${esc(nameOf(picked))}</h3>
+        <p>${esc(picked.description || shortIntro(picked))}</p>
+        <div class="decide-facts"><span>${esc(picked.district)}</span><span>建议停留 ${duration(picked.stay)}</span><span>${picked.access.kind === 'open' ? '无需预约' : '需预约或查名额'}</span></div>
+      </div>
+    </div>`;
+  }
+
+  function openDecide(push = true) {
+    if (overlay) return;
+    if (push) {
+      recordCurrent();
+      returnFocus = document.activeElement;
+      returnGuideId = null;
+      history.pushState(snapshot({ overlay: { type: 'decide' } }), '', viewUrl(state.view));
+    }
+    rollDecide(false);
+    showOverlay('decide');
   }
 
   // Routing & History
@@ -568,7 +782,7 @@
 
   function hideOverlays() {
     document.body.appendChild($('#toast'));
-    for (const id of ['lightbox-dialog', 'guide-dialog', 'filter-dialog', 'about-dialog']) {
+    for (const id of ['lightbox-dialog', 'guide-dialog', 'filter-dialog', 'decide-dialog', 'about-dialog']) {
       if ($(`#${id}`)?.open) $(`#${id}`).close();
     }
     overlay = null;
@@ -600,7 +814,7 @@
       state.explore = cleanFilters(entry.explore);
       state.limit = Math.max(12, Number(entry.limit) || 12);
     } else {
-      state.view = location.hash === '#saved' ? 'saved' : ['#explore', '#running'].includes(location.hash) ? 'explore' : 'discover';
+      state.view = location.hash === '#saved' ? 'saved' : ['#explore', '#running'].includes(location.hash) || location.hash.startsWith('#collection=') ? 'explore' : 'discover';
       if (location.hash === '#running') state.explore = { ...defaults, category: 'run' };
     }
     if (pendingFilterApply) {
@@ -615,11 +829,12 @@
     restorePosition(entry?.scrollY || 0);
     if (entry?.overlay?.type === 'guide' && placeMap.has(entry.overlay.id)) showGuide(entry.overlay.id, entry.overlay.date || today);
     else if (entry?.overlay?.type === 'filter') prepareFilters(false);
+    else if (entry?.overlay?.type === 'decide') openDecide(false);
     else if (entry?.overlay?.type === 'about') showAbout(false);
     else if (previousOverlay) focusReturn();
   }
 
-  function navigate(view, { reset = false, preset = null, commute = null, focusSearch = false } = {}) {
+  function navigate(view, { reset = false, preset = null, commute = null, collection = null, focusSearch = false } = {}) {
     if (!['discover', 'explore', 'saved'].includes(view)) return;
     recordCurrent();
     hideOverlays();
@@ -632,11 +847,16 @@
       state.explore = { ...defaults, lowCommerce: state.explore.lowCommerce, commute };
       state.limit = 12;
     }
-    const changed = state.view !== view || reset || preset || commute;
-    const y = reset || preset || commute || state.view === view ? 0 : viewScroll[view] || 0;
+    if (collection) {
+      const col = COLLECTIONS.find(c => c.id === collection);
+      if (col) { state.explore = cleanFilters({ ...defaults, ...col.patch, collection: col.id }); state.limit = 12; }
+    }
+    const changed = state.view !== view || reset || preset || commute || collection;
+    const y = reset || preset || commute || collection || state.view === view ? 0 : viewScroll[view] || 0;
     state.view = view;
     render();
-    if (changed) history.pushState(snapshot({ scrollY: y }), '', viewUrl(view));
+    const targetUrl = collection ? `${baseUrl()}#collection=${encodeURIComponent(collection)}` : viewUrl(view);
+    if (changed) history.pushState(snapshot({ scrollY: y }), '', targetUrl);
     else replaceRoute();
     window.scrollTo({ top: y, behavior: 'instant' });
     persist();
@@ -645,7 +865,7 @@
   }
 
   function editExplore(patch) {
-    if (patch.category && patch.category !== state.explore.category) patch = { skyRegion: 'all', forecastMode: '', ...patch };
+    if (patch.category && patch.category !== state.explore.category) patch = { skyRegion: 'all', forecastMode: '', collection: '', ...patch };
     state.explore = cleanFilters({ ...state.explore, ...patch });
     state.limit = 12;
     renderExplore();
@@ -653,12 +873,17 @@
     persist();
   }
 
-  function resetExplore() {
-    editExplore({ ...defaults });
-    $('#search').focus({ preventScroll: true });
-  }
+  function resetExplore() { editExplore({ ...defaults }); $('#search').focus({ preventScroll: true }); }
 
-  // Filter Draft Sheet
+  // Filter Draft Sheet with Live District Counts
+  function updateDistrictLabels() {
+    for (const d of districts) {
+      const el = $(`[data-district-label="${d}"]`);
+      if (!el) continue;
+      const cnt = places.filter(p => p.district === d && (!draft?.lowCommerce || p.curation?.commerce !== 'high')).length;
+      el.innerHTML = `${esc(d)}<small class="district-count">${cnt}</small>`;
+    }
+  }
   function syncDraftInputs() {
     for (const el of $$('[data-draft]')) {
       const key = el.dataset.draft;
@@ -677,20 +902,17 @@
     }
     draft = { ...state.explore };
     syncDraftInputs();
+    updateDistrictLabels();
     $('#trip-date').min = today;
     updateDraftCount();
     showOverlay('filter');
   }
-  function updateDraftCount() {
-    if (draft) $('#apply-filters').textContent = `查看 ${places.filter(p => match(p, draft)).length} 处`;
-  }
+  function updateDraftCount() { if (draft) $('#apply-filters').textContent = `查看 ${places.filter(p => match(p, draft)).length} 处`; }
   function closeOverlay(apply = false) {
     if (!overlay || closingOverlay) return;
     if (apply && overlay === 'filter') pendingFilterApply = { ...draft };
-    if (history.state?.marker === historyKey && history.state.overlay) {
-      closingOverlay = true;
-      history.back();
-    } else {
+    if (history.state?.marker === historyKey && history.state.overlay) { closingOverlay = true; history.back(); }
+    else {
       const next = pendingFilterApply;
       pendingFilterApply = null;
       hideOverlays();
@@ -700,9 +922,18 @@
     }
   }
 
-  // Guide Modal
+  // Guide Modal with Sticky Scroll Bar
   function openGuide(id) {
-    if (!placeMap.has(id) || overlay) return;
+    if (!placeMap.has(id)) return;
+    if (overlay === 'decide') {
+      hideOverlays();
+      const date = today;
+      returnGuideId = id;
+      history.replaceState(snapshot({ overlay: { type: 'guide', id, date } }), '', `${baseUrl()}#place=${encodeURIComponent(id)}`);
+      showGuide(id, date);
+      return;
+    }
+    if (overlay) return;
     recordCurrent();
     returnFocus = document.activeElement;
     returnGuideId = id;
@@ -764,7 +995,12 @@
     ].filter(Boolean).join('');
     const currentNote = notes.get(p.id) || '';
 
-    return `<div class="guide-top">${media(p, true, true)}${galleryThumbs}<button type="button" class="icon-button" data-close-overlay aria-label="返回列表">${icon('back')}</button><button type="button" class="share-button" data-share="${esc(p.id)}">分享</button></div>
+    return `<div class="guide-sticky-bar" id="guide-sticky-bar">
+      <button type="button" class="icon-button" data-close-overlay aria-label="返回列表">${icon('back')}</button>
+      <span class="guide-sticky-title">${esc(nameOf(p))}</span>
+      <button type="button" class="share-button" data-share="${esc(p.id)}">${icon('share')}<span>分享</span></button>
+    </div>
+    <div class="guide-top">${media(p, true, true)}${galleryThumbs}</div>
     <div class="guide-main">
       <div class="guide-kicker"><span>${esc(p.district)} · ${p.activity === 'run' ? '轻松慢跑 · ' + runDistance(p) : esc(types[p.type])}</span>${badges}</div>
       <h2 id="guide-title">${esc(nameOf(p))}</h2>
@@ -859,7 +1095,8 @@
       if (el.dataset.save === id) {
         el.setAttribute('aria-pressed', String(yes));
         el.setAttribute('aria-label', `${yes ? '取消想去：' : '收藏想去：'}${nameOf(p)}`);
-        el.innerHTML = icon('heart') + `<span>${yes ? '已想去' : '想去'}</span>`;
+        if (el.classList.contains('cover-save-btn')) el.innerHTML = icon('heart');
+        else el.innerHTML = icon('heart') + `<span>${yes ? '已想去' : '想去'}</span>`;
       }
     }
     syncNav();
@@ -913,14 +1150,7 @@
   }
 
   function exportBackup() {
-    const payload = {
-      app: 'szu-slow-days',
-      exportedAt: new Date().toISOString(),
-      saved: [...bookmarks],
-      tried: [...tried],
-      familiar: [...familiar],
-      notes: Object.fromEntries(notes.entries())
-    };
+    const payload = { app: 'szu-slow-days', exportedAt: new Date().toISOString(), saved: [...bookmarks], tried: [...tried], familiar: [...familiar], notes: Object.fromEntries(notes.entries()) };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -960,8 +1190,10 @@
   }
 
   async function share(id) {
+    const p = placeMap.get(id);
+    if (!p) return;
     const url = `${baseUrl()}#place=${encodeURIComponent(id)}`;
-    const title = `深大出走 · ${nameOf(placeMap.get(id))}`;
+    const title = `深大出走 · ${nameOf(p)}`;
     try {
       if (navigator.share) await navigator.share({ title, url });
       else { await navigator.clipboard.writeText(url); toast('路线链接已复制'); }
@@ -970,13 +1202,17 @@
     }
   }
 
+  async function copyInvite(id) {
+    const p = placeMap.get(id);
+    if (!p) return;
+    const url = `${baseUrl()}#place=${encodeURIComponent(id)}`;
+    const text = `【深大出走】${nameOf(p)}${p.playTitle ? `（${p.playTitle}）` : ''}\n单程约 ${duration(p.travel)} · 建议停留 ${duration(p.stay)} · 人均 ${p.costPending ? '待核' : fare(p.cost)}\n入口：${p.entrance}\n路线详情：${url}`;
+    await copyText(text, '行程摘要已复制，可直接粘贴给朋友');
+  }
+
   async function copyText(text, successMsg) {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(successMsg);
-    } catch {
-      toast('未能自动复制，可长按文字选取');
-    }
+    try { await navigator.clipboard.writeText(text); toast(successMsg); }
+    catch { toast('未能自动复制，可长按文字选取'); }
   }
 
   function scrollToSky() {
@@ -984,7 +1220,7 @@
     if (!sky) return;
     $('#sky-title').focus({ preventScroll: true });
     const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const headerH = $('.app-header')?.getBoundingClientRect().height || 74;
+    const headerH = $('.app-header')?.getBoundingClientRect().height || 68;
     const top = Math.max(0, sky.getBoundingClientRect().top + window.scrollY - headerH - 12);
     window.scrollTo({ top, behavior: reduced ? 'instant' : 'smooth' });
   }
@@ -1004,18 +1240,25 @@
       applyTheme(next);
       toast(next === 'dark' ? '已切换至夜纸深色' : '已切换至日间浅色');
     });
-    $('#search-form').addEventListener('submit', e => { e.preventDefault(); $('#search').blur(); });
+    $('#search-form').addEventListener('submit', e => {
+      e.preventDefault();
+      pushRecentQuery($('#search').value);
+      $('#search').blur();
+    });
     $('#search').addEventListener('compositionstart', () => { isComposing = true; });
-    $('#search').addEventListener('compositionend', e => { isComposing = false; editExplore({ query: e.target.value }); });
-    $('#search').addEventListener('input', e => { if (!isComposing) editExplore({ query: e.target.value }); });
+    $('#search').addEventListener('compositionend', e => { isComposing = false; editExplore({ query: e.target.value, collection: '' }); });
+    $('#search').addEventListener('input', e => { if (!isComposing) editExplore({ query: e.target.value, collection: '' }); });
+    $('#search').addEventListener('blur', e => pushRecentQuery(e.target.value));
     $('#clear-search').addEventListener('click', () => { editExplore({ query: '' }); $('#search').focus({ preventScroll: true }); });
     $('#sort').addEventListener('change', e => editExplore({ sort: e.target.value }));
+    $('#quick-ready').addEventListener('click', () => editExplore({ readyOnly: !state.explore.readyOnly }));
     $('#open-filters').addEventListener('click', () => prepareFilters());
     $('#filter-form').addEventListener('change', e => {
       const el = e.target;
       if (!draft || !el.dataset.draft) return;
       if (el.type === 'date' && (!el.value || !el.validity.valid)) return;
       draft[el.dataset.draft] = el.type === 'checkbox' ? el.checked : el.value;
+      if (el.dataset.draft === 'lowCommerce') updateDistrictLabels();
       updateDraftCount();
     });
     $('#filter-form').addEventListener('submit', e => { e.preventDefault(); closeOverlay(true); });
@@ -1024,6 +1267,7 @@
       const { category, query, sort } = draft;
       draft = { ...defaults, category, query, sort };
       syncDraftInputs();
+      updateDistrictLabels();
       updateDraftCount();
     });
     $('#reset-explore').addEventListener('click', resetExplore);
@@ -1035,28 +1279,56 @@
       window.scrollTo({ top: y, behavior: 'instant' });
     });
     $('#shuffle').addEventListener('click', () => { recommendations(true); renderDiscover(); toast('换了一组，慢慢挑'); });
+    $('#decide-reroll').addEventListener('click', () => rollDecide(true));
+    $('#decide-go').addEventListener('click', () => { if (decideState.currentId) openGuide(decideState.currentId); });
     $('#undo-save').addEventListener('click', () => { const undo = undoAction; undoAction = null; if (undo) undo(); });
     $('#export-data').addEventListener('click', exportBackup);
     $('#import-data-input').addEventListener('change', e => { importBackup(e.target.files?.[0]); e.target.value = ''; });
     $('#lightbox-close').addEventListener('click', () => $('#lightbox-dialog').close());
     $('#lightbox-dialog').addEventListener('click', e => { if (e.target === $('#lightbox-dialog')) $('#lightbox-dialog').close(); });
+    $('#back-to-top').addEventListener('click', () => {
+      const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
+    });
+
+    // Guide scroll listener for frosted sticky header transition
+    $('#guide-dialog').addEventListener('scroll', () => {
+      const bar = $('#guide-sticky-bar');
+      if (bar) bar.classList.toggle('is-scrolled', $('#guide-dialog').scrollTop > 165);
+    }, { passive: true });
+
+    // Back-to-top button visibility
+    window.addEventListener('scroll', () => {
+      $('#back-to-top').hidden = (window.scrollY || 0) < 560;
+    }, { passive: true });
 
     document.addEventListener('click', e => {
       const heroImg = e.target.closest('#guide-hero-img');
-      if (heroImg && heroImg.dataset.lightboxSrc) {
-        openLightbox(heroImg.dataset.lightboxSrc, heroImg.dataset.lightboxCaption);
-        return;
-      }
+      if (heroImg && heroImg.dataset.lightboxSrc) { openLightbox(heroImg.dataset.lightboxSrc, heroImg.dataset.lightboxCaption); return; }
       const el = e.target.closest('a,button');
       if (!el) return;
       const modified = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
       if (el.classList.contains('skip-link')) { e.preventDefault(); $('#main').focus(); return; }
+      if (el.id === 'clear-recent') { recentQueries = []; try { localStorage.removeItem(recentKey); } catch {} renderSearchHints(); return; }
       if (el.dataset.themeSet) { applyTheme(el.dataset.themeSet); return; }
+      if (el.dataset.layout) {
+        layoutMode = el.dataset.layout === 'compact' ? 'compact' : 'cards';
+        try { localStorage.setItem('szu-layout:v1', layoutMode); } catch {}
+        renderExplore();
+        return;
+      }
       if (el.dataset.save) { save(el.dataset.save); return; }
       if (el.dataset.triedToggle) { toggleTried(el.dataset.triedToggle); return; }
       if (el.dataset.guide) { if (modified) return; e.preventDefault(); openGuide(el.dataset.guide); return; }
       if (el.dataset.switchGuide) { switchGuide(el.dataset.switchGuide); return; }
       if (el.dataset.copyEntrance) { copyText(el.dataset.copyEntrance, '入口名称已复制'); return; }
+      if (el.dataset.copyInvite) { copyInvite(el.dataset.copyInvite); return; }
+      if (el.hasAttribute('data-refresh-spotlight')) { renderSpotlight(true); return; }
+      if (el.hasAttribute('data-open-decide')) { openDecide(); return; }
+      if (el.dataset.decideTime) { decideState.time = el.dataset.decideTime; rollDecide(false); return; }
+      if (el.dataset.decideVibe) { decideState.vibe = el.dataset.decideVibe; rollDecide(false); return; }
+      if (el.dataset.collection) { navigate('explore', { collection: el.dataset.collection }); return; }
+      if (el.hasAttribute('data-exit-collection')) { editExplore({ ...defaults, lowCommerce: state.explore.lowCommerce }); return; }
       if (el.dataset.gallerySrc) {
         const img = $('#guide-hero-img'), cap = $('#guide-hero-caption');
         if (img) {
@@ -1072,22 +1344,22 @@
       if (el.hasAttribute('data-close-overlay')) { closeOverlay(); return; }
       if (el.hasAttribute('data-start-search')) { navigate('explore', { reset: true, focusSearch: true }); return; }
       if (el.hasAttribute('data-retry-data')) { init(); return; }
-      if (el.hasAttribute('data-home-top')) { navigate('discover'); return; }
-      if (el.hasAttribute('data-sky-open')) { navigate('discover'); scrollToSky(); return; }
-      if (el.dataset.preset) { navigate('explore', { preset: el.dataset.preset }); return; }
-      if (el.dataset.commuteRing) { navigate('explore', { commute: el.dataset.commuteRing }); return; }
-      if (el.dataset.moment) {
-        state.moment = el.dataset.moment;
-        recommendations(true);
-        renderDiscover();
+      if (el.hasAttribute('data-home-top')) {
+        const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (state.view !== 'discover') navigate('discover');
+        else window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
         return;
       }
+      if (el.hasAttribute('data-sky-open')) { e.preventDefault(); navigate('discover'); scrollToSky(); return; }
+      if (el.dataset.preset) { navigate('explore', { preset: el.dataset.preset }); return; }
+      if (el.dataset.commuteRing) { navigate('explore', { commute: el.dataset.commuteRing }); return; }
+      if (el.dataset.moment) { state.moment = el.dataset.moment; recommendations(true); renderDiscover(); return; }
       if (el.dataset.savedTab) { state.savedTab = el.dataset.savedTab; renderSaved(); return; }
-      if (el.dataset.quickQuery) { editExplore({ ...defaults, query: el.dataset.quickQuery }); return; }
+      if (el.dataset.quickQuery) { pushRecentQuery(el.dataset.quickQuery); editExplore({ ...defaults, query: el.dataset.quickQuery }); return; }
       if (el.dataset.category) { editExplore({ category: el.dataset.category }); return; }
       if (el.dataset.removeFilter) {
         const key = el.dataset.removeFilter;
-        editExplore({ [key]: key === 'lowCommerce' ? false : defaults[key] });
+        editExplore({ [key]: key === 'lowCommerce' ? false : defaults[key], collection: '' });
         return;
       }
       if (el.hasAttribute('data-about')) { showAbout(); return; }
@@ -1099,7 +1371,6 @@
       }
     });
 
-    // Keyboard shortcut: press '/' on desktop to jump to search
     document.addEventListener('keydown', e => {
       if (e.key === '/' && !overlay && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const tag = document.activeElement?.tagName;
@@ -1110,7 +1381,6 @@
       }
     });
 
-    // Guide local checkboxes & private note auto-save
     $('#guide-dialog').addEventListener('change', e => {
       const el = e.target;
       if (el.dataset.familiar) { el.checked ? familiar.add(el.dataset.familiar) : familiar.delete(el.dataset.familiar); persist(); }
@@ -1127,7 +1397,7 @@
       noteSaveTimer = setTimeout(() => { persist(); if (state.view === 'saved') renderSaved(); }, 300);
     });
 
-    for (const id of ['guide-dialog', 'filter-dialog', 'about-dialog']) {
+    for (const id of ['guide-dialog', 'filter-dialog', 'decide-dialog', 'about-dialog']) {
       const dialog = $(`#${id}`);
       dialog.addEventListener('cancel', e => { e.preventDefault(); closeOverlay(); });
       dialog.addEventListener('click', e => {
@@ -1208,6 +1478,11 @@
         const hash = location.hash;
         let directId = null, goSky = false;
         if (hash.startsWith('#place=')) { try { directId = decodeURIComponent(hash.slice(7)); } catch {} }
+        else if (hash.startsWith('#collection=')) {
+          const cid = decodeURIComponent(hash.slice(12));
+          const col = COLLECTIONS.find(c => c.id === cid);
+          if (col) { state.view = 'explore'; state.explore = cleanFilters({ ...defaults, ...col.patch, collection: col.id }); }
+        }
         else if (hash === '#sky') { state.view = 'discover'; goSky = true; }
         else if (hash === '#saved') state.view = 'saved';
         else if (['#running', '#explore'].includes(hash)) {
@@ -1223,8 +1498,8 @@
       persist();
       window.SZU = {
         get places() { return places; },
-        get state() { return { view: state.view, explore: { ...state.explore }, limit: state.limit, savedTab: state.savedTab, moment: state.moment }; },
-        dayStatus, match, photoInfo, isIndoor
+        get state() { return { view: state.view, explore: { ...state.explore }, limit: state.limit, savedTab: state.savedTab, moment: state.moment, layoutMode }; },
+        dayStatus, match, photoInfo, isIndoor, COLLECTIONS
       };
     } catch (error) {
       console.error(error);

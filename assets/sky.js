@@ -48,6 +48,15 @@
     return m ? `${h}小时${m}分后` : `${h}小时后`;
   }
 
+  function takeawaySummary(scoreObj, isEvening, ended) {
+    if (ended) return { text: '今天这一场已过，可以切到明天看看', cls: 'is-calm' };
+    if (scoreObj.risk) return { text: '有降雨或雷雨信号，更适合选室内去处', cls: 'is-risk' };
+    if (!C.numeric(scoreObj.value)) return { text: '云层资料不足，建议临近再看一次', cls: 'is-calm' };
+    if (scoreObj.value >= 65) return { text: isEvening ? '天色条件不错，值得提前去海边或湖岸等一场晚霞' : '清晨天色条件不错，早起看海值得考虑', cls: '' };
+    if (scoreObj.value >= 40) return { text: isEvening ? '顺路散步时可以抬头留意天色变化' : '顺路晨跑可留意天空，不必专程远行', cls: '' };
+    return { text: '霞色条件偏淡，把今天留给树荫散步或室内书房更舒服', cls: 'is-calm' };
+  }
+
   function renderRegions() {
     const bar = $('sky-regions');
     if (!bar) return;
@@ -69,14 +78,24 @@
     const date = C.dateList()[state.day];
     const dayLabel = ['今天', '明天', '后天'][state.day];
     const modeLabel = state.mode === 'sunset' ? '晚霞' : '朝霞';
-    const items = C.LOCATIONS.map(loc => {
+    const rows = C.LOCATIONS.map(loc => {
       const data = cached(loc);
       const ev = data?.days.find(d => d.date === date)?.[state.mode];
-      const val = ev?.score?.value;
-      const lbl = ev?.score?.label || (state.comparing ? '获取中' : '未读取');
-      return `<button type="button" class="sky-compare-item ${loc.id === state.location.id ? 'is-active' : ''}" data-sky-region="${esc(loc.id)}"><span>${esc(loc.name.replace('公园', '').replace('湿地', ''))}</span><strong>${C.numeric(val) ? val : '—'}</strong><small>${esc(lbl)}</small></button>`;
+      const val = C.numeric(ev?.score?.value) ? ev.score.value : null;
+      return { loc, val };
+    }).sort((a, b) => (b.val ?? -1) - (a.val ?? -1));
+    const maxVal = rows.find(r => r.val !== null)?.val ?? null;
+
+    const listHtml = rows.map(({ loc, val }) => {
+      const isBest = maxVal !== null && maxVal >= 40 && val === maxVal;
+      const shortName = loc.name.replace('公园', '').replace('湿地', '');
+      return `<button type="button" class="sky-compare-row ${loc.id === state.location.id ? 'is-active' : ''}" data-sky-region="${esc(loc.id)}">
+        <span class="sky-compare-name"><span>${esc(shortName)}</span>${isBest ? '<em class="sky-best-tag">较佳</em>' : ''}</span>
+        <span class="sky-compare-track"><span class="sky-compare-bar" style="width:${clampPct(val ?? 0)}%"></span></span>
+        <strong class="sky-compare-val">${val !== null ? val : '—'}</strong>
+      </button>`;
     }).join('');
-    panel.innerHTML = `<div class="sky-compare-head"><span>${dayLabel}（${date.slice(5).replace('-', '/')}）${modeLabel} · 5 片区参考</span><span>点选切换</span></div><div class="sky-compare-list">${items}</div>`;
+    panel.innerHTML = `<div class="sky-compare-head"><span>${dayLabel}（${date.slice(5).replace('-', '/')}）${modeLabel} · 5 片区参考排行</span><span>点击切换</span></div><div class="sky-compare-rows">${listHtml}</div>`;
   }
 
   function tabs() {
@@ -177,6 +196,7 @@
         ? '先确认预警和降雨变化，再决定是否出发。'
         : `${isEvening ? '建议' : '参考到达'} ${time(event.arrive)} 前到附近${arriveCountdown ? `（${arriveCountdown}）` : ''}${isEvening ? '，慢慢等天色。' : '，先确认开园与首班车。'}`;
     const val = C.numeric(s.value) ? s.value : '—';
+    const takeaway = takeawaySummary(s, isEvening, ended);
 
     const hi = asRange(input.high, 0, 100), mi = asRange(input.mid, 0, 100), lo = asRange(input.low, 0, 100);
     const pLo = asRange(input.pathLow, 0, 100), pMi = asRange(input.pathMid, 0, 100);
@@ -197,11 +217,12 @@
         <div><span>能见度</span><strong>${number(asRange(input.visibility, 0, 200000) === null ? null : input.visibility / 1000, ' km', 1)}</strong></div>
         <div><span>降雨概率</span><strong>${number(asRange(input.rainProbability, 0, 100), '%')}</strong></div>
       </div>
-      <p class="sky-data-caption">取${isEvening ? '日落' : '日出'}附近预报；AOD为550 nm整层气溶胶光学厚度，不是空气质量指数。</p>
+      <p class="sky-data-caption">取${isEvening ? '日落' : '日出'}附近预报；AOD 为 550 nm 整层气溶胶光学厚度，不是空气质量指数。</p>
       <div class="sky-window"><span>霞光参考时段</span><strong>${range(event.glow)}</strong></div>
-      <p class="sky-limits">${esc(s.missing.length ? '缺少 ' + s.missing.join('、') + '，评分参考受限。' : '云量与能见度来自GFS网格，AOD来自约45 km的CAMS全球网格。')} 无法分辨每一片云、楼宇或山体遮挡。</p>`;
+      <p class="sky-limits">${esc(s.missing.length ? '缺少 ' + s.missing.join('、') + '，评分参考受限。' : '云量与能见度来自 GFS 网格，AOD 来自约 45 km 的 CAMS 全球网格。')} 无法分辨每一片云、楼宇或山体遮挡。</p>`;
 
     $('sky-content').innerHTML = `
+      <div class="sky-takeaway ${takeaway.cls}">${esc(takeaway.text)}</div>
       <div class="sky-result grade-${grade}">
         <div class="sky-score"><div><strong>${val}</strong><span>/ 100</span></div><p>${esc(s.label)}</p></div>
         <div class="sky-readout">${status}<p>${esc(s.reason)}</p><small>${esc(hint)}</small></div>
@@ -222,7 +243,6 @@
     $('sky-routes').dataset.skyRouteCategory = isEvening ? 'sunset' : 'sea';
     $('sky-routes').dataset.skyRouteEnded = String(ended);
 
-    // Notify Discover hero if today's sunset is notable
     const todaySunset = state.data?.days.find(d => d.date === C.dateList()[0])?.sunset;
     if (todaySunset) {
       document.dispatchEvent(new CustomEvent('szu:sky-update', {

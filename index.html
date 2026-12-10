@@ -3,25 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f6f7f2" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#141c19" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f6f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121916" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="深大出走">
-  <meta name="description" content="从深大粤海出发，找一处慢慢待。看未来三天的晚霞参考评分，发现散步、慢跑、室内避雨和生活里的好去处。">
-  <title>深大出走 · 今天想去哪里</title>
+  <meta name="description" content="从深圳大学粤海校区出发的城市散步、慢跑、看晚霞与室内避雨生活指南。收录 100 处经过核验的深圳公共空间与街巷去处。">
+  <title>深大出走 · 深圳慢走与日常指南</title>
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <script>
-    try{
-      const t=localStorage.getItem('szu-theme:v1');
-      if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;
-    }catch{}
+    try {
+      const t = localStorage.getItem('szu-theme:v1');
+      if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+    } catch {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261127-rev2">
+  <link rel="stylesheet" href="styles.css?v=20261210-rev3">
   <script src="assets/vendor/suncalc.js?v=1.9.0" defer></script>
-  <script src="assets/forecast-core.js?v=20261127-rev2" defer></script>
-  <script src="app.js?v=20261127-rev2" defer></script>
-  <script src="assets/sky.js?v=20261127-rev2" defer></script>
+  <script src="assets/forecast-core.js?v=20261210-rev3" defer></script>
+  <script src="app.js?v=20261210-rev3" defer></script>
+  <script src="assets/sky.js?v=20261210-rev3" defer></script>
 </head>
 <body>
   <svg class="svg-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -51,6 +51,11 @@
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9L12 3Z"/><path d="M19 3v3m-1.5-1.5h3M5 17v3m-1.5-1.5h3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4m0 0-4 4m4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></symbol>
   </defs></svg>
   <a class="skip-link" href="#main">跳到内容</a>
 
@@ -62,11 +67,12 @@
       </a>
       <nav class="desktop-nav" aria-label="主导航">
         <a href="#discover" data-nav="discover">发现</a>
-        <a href="#explore" data-nav="explore">探索</a>
+        <a href="#explore" data-nav="explore">探索全部</a>
         <a href="#saved" data-nav="saved">想去与足迹 <span data-saved-count hidden>0</span></a>
       </nav>
       <div class="header-right">
         <span class="origin"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>深大粤海出发</span>
+        <button type="button" class="header-pill-btn" data-open-decide><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg><span>帮我决定</span></button>
         <button type="button" class="icon-button theme-toggle" id="theme-toggle" aria-label="切换浅色或深色界面" title="切换外观主题">
           <svg class="icon theme-icon-light" aria-hidden="true"><use href="#i-moon"/></svg>
           <svg class="icon theme-icon-dark" aria-hidden="true"><use href="#i-sun"/></svg>
@@ -78,24 +84,31 @@
   <main id="main" class="app-main" tabindex="-1">
     <div class="data-status" id="data-status" role="alert" hidden></div>
 
+    <!-- ===================== DISCOVER VIEW ===================== -->
     <section id="discover-view" class="view" aria-labelledby="discover-title">
-      <div class="discover-start">
-        <div class="discover-intro">
+      <div class="hero-stage">
+        <div class="hero-left">
           <div class="welcome">
             <p class="eyebrow" id="discover-eyebrow">不赶路，也不赶时间</p>
             <h1 id="discover-title" tabindex="-1">今天，想去哪里？</h1>
-            <p id="discover-subtitle">散散步，跑一段，遇见一点日常之外。</p>
+            <p id="discover-subtitle">从深大粤海出发，收录 100 处经过核验的公园、海岸、绿道、书房与老街巷。</p>
           </div>
-          <button class="search-launch" type="button" data-start-search>
-            <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-            <span>搜索地点、街道、室内避雨或玩法</span>
-            <span class="search-example">按 / 搜索 · 学府路、大芬…</span>
-          </button>
+          <div class="hero-search-row">
+            <button class="search-launch" type="button" data-start-search>
+              <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+              <span>搜地点、街道、室内避雨或玩法</span>
+              <kbd class="search-kbd" aria-hidden="true">/</kbd>
+            </button>
+            <button class="decide-launch" type="button" data-open-decide>
+              <svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>
+              <span>帮我选一处</span>
+            </button>
+          </div>
           <div class="quick-entries" aria-label="快速探索">
             <button type="button" data-preset="near"><span class="quick-icon"><svg class="icon"><use href="#i-pin"/></svg></span><span>附近走走</span></button>
             <button type="button" data-preset="sea"><span class="quick-icon"><svg class="icon"><use href="#i-sea"/></svg></span><span>海边吹风</span></button>
             <button type="button" data-preset="green"><span class="quick-icon"><svg class="icon"><use href="#i-leaf"/></svg></span><span>树下放空</span></button>
-            <button type="button" data-preset="food"><span class="quick-icon"><svg class="icon"><use href="#i-food"/></svg></span><span>逛吃小店</span></button>
+            <button type="button" data-preset="indoor"><span class="quick-icon"><svg class="icon"><use href="#i-umbrella"/></svg></span><span>室内避雨</span></button>
             <button type="button" data-preset="sunset" class="sunset-entry"><span class="quick-icon"><svg class="icon"><use href="#i-sunset"/></svg></span><span>看晚霞</span></button>
             <button type="button" data-preset="run"><span class="quick-icon"><svg class="icon"><use href="#i-run"/></svg></span><span>轻松慢跑</span></button>
           </div>
@@ -108,35 +121,59 @@
             <b>看预报 ↗</b>
           </button>
         </div>
+
+        <aside class="hero-spotlight" id="hero-spotlight" aria-label="今日实景明信片"></aside>
       </div>
 
-      <div class="section-title">
-        <div>
-          <p class="eyebrow">留一点惊喜给今天</p>
-          <h2>给你挑了三处</h2>
+      <!-- Daily 3 Picks -->
+      <div class="section-block">
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">留一点惊喜给今天</p>
+            <h2>给你挑了三处</h2>
+          </div>
+          <div class="section-actions">
+            <button class="shuffle" id="shuffle" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>换一组</button>
+          </div>
         </div>
-        <button class="shuffle" id="shuffle" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>换一组</button>
+        <div class="scroll-fade-wrap">
+          <div class="moment-pills" id="moment-pills" role="group" aria-label="按此刻状态抽取">
+            <button type="button" data-moment="any" aria-pressed="true">随便挑</button>
+            <button type="button" data-moment="near" aria-pressed="false">30分内</button>
+            <button type="button" data-moment="water" aria-pressed="false">有水吹风</button>
+            <button type="button" data-moment="indoor" aria-pressed="false">室内避雨</button>
+            <button type="button" data-moment="budget" aria-pressed="false">十元以内</button>
+            <button type="button" data-moment="untried" aria-pressed="false">还没去过</button>
+          </div>
+        </div>
+        <div class="card-grid" id="recommend-grid" aria-live="polite"><p class="loading">正在找一处好风景…</p></div>
       </div>
-      <div class="moment-pills" id="moment-pills" role="group" aria-label="按此刻状态抽取">
-        <button type="button" data-moment="any" aria-pressed="true">随便挑</button>
-        <button type="button" data-moment="near" aria-pressed="false">半小时内</button>
-        <button type="button" data-moment="water" aria-pressed="false">有水吹风</button>
-        <button type="button" data-moment="indoor" aria-pressed="false">室内避雨</button>
-        <button type="button" data-moment="untried" aria-pressed="false">还没去过</button>
-      </div>
-      <div class="card-grid" id="recommend-grid" aria-live="polite"><p class="loading">正在找一处好风景…</p></div>
 
+      <!-- Curated Collections -->
+      <section class="section-block collections-section" aria-labelledby="collections-title">
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">不用自己组合筛选</p>
+            <h2 id="collections-title">按心情和场景挑专辑</h2>
+          </div>
+          <a href="#explore" data-nav="explore" data-browse-all class="section-more">全部 <span id="library-count">100</span> 项 →</a>
+        </div>
+        <div class="collections-grid" id="collections-grid"></div>
+      </section>
+
+      <!-- Commute Time Rings -->
       <section class="commute-rings" aria-labelledby="rings-title">
         <div class="rings-head">
           <h3 id="rings-title"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>从深大粤海出发，留出多少单程时间？</h3>
-          <span class="rings-hint">按单程上限估算</span>
+          <span class="rings-hint">含候车、换乘与步行上限</span>
         </div>
         <div class="rings-grid" id="commute-rings-grid"></div>
       </section>
 
-      <a href="#explore" data-nav="explore" data-browse-all class="browse-all">慢慢挑，探索 <span id="library-count">100</span> 项路线<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      <p class="small-note">优先公共空间与日常生活，首页不推荐强商业去处。</p>
+      <a href="#explore" data-nav="explore" data-browse-all class="browse-all">慢慢挑，探索全部 <span id="library-count-cta">100</span> 项路线<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <p class="small-note">优先公共空间与日常生活，首页推荐默认避开强商业去处。</p>
 
+      <!-- Full 3-Day Sky Forecast Panel -->
       <section id="sky-card" class="sky-card sky-full-panel" aria-labelledby="sky-title">
         <div class="sky-atmosphere" id="sky-atmosphere" aria-hidden="true"></div>
         <div class="sky-body">
@@ -151,7 +188,9 @@
               <button type="button" class="icon-button" id="sky-refresh" aria-label="刷新天气数据"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
             </div>
           </div>
-          <div class="sky-region-bar" id="sky-regions" role="group" aria-label="快速切换观赏片区"></div>
+          <div class="scroll-fade-wrap">
+            <div class="sky-region-bar" id="sky-regions" role="group" aria-label="快速切换观赏片区"></div>
+          </div>
           <div class="sky-toolbar">
             <div class="sky-mode" aria-label="预报时段">
               <button type="button" data-sky-mode="sunset" aria-pressed="true">晚霞</button>
@@ -169,42 +208,60 @@
           <details class="sky-source" id="sky-source">
             <summary>数据与评分说明<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <div>
-              <p>天气：NOAA GFS，经Open-Meteo提供。AOD：CAMS全球大气成分预报，约45 km网格，经Open-Meteo提供；逐小时结果可能包含插值。显示的是数据获取时间，不是气象模型起报时间。</p>
-              <p>评分用中高云作为霞色载体，考虑低云遮挡、太阳方向约60 km处的云量、能见度、AOD和降雨。权重是本站经验规则，尚未用深圳实拍校准；不是官方晚霞预报或发生概率，也不能模拟云厚和完整光路。</p>
-              <p>日出日落及金色、蓝调时段为天文估算。金色采用太阳高度约−4°至6°，蓝调采用−6°至−4°；山体、高楼和实际天气会改变观感。时刻均为北京时间。</p>
+              <p>天气：NOAA GFS，经 Open-Meteo 提供。AOD：CAMS 全球大气成分预报，约 45 km 网格，经 Open-Meteo 提供；逐小时结果可能包含插值。显示的是数据获取时间，不是气象模型起报时间。</p>
+              <p>评分用中高云作为霞色载体，考虑低云遮挡、太阳方向约 60 km 处的云量、能见度、AOD 和降雨。权重是本站经验规则，尚未用深圳实拍校准；不是官方晚霞预报或发生概率，也不能模拟云厚和完整光路。</p>
+              <p>日出日落及金色、蓝调时段为天文估算。金色采用太阳高度约 −4° 至 6°，蓝调采用 −6° 至 −4°；山体、高楼和实际天气会改变观感。时刻均为北京时间。</p>
               <p>本页只请求所选公共片区的坐标，不调用手机定位。天气每小时缓存；旧数据和缺失值会标明，数据过期后不继续给出分数。</p>
-              <p>光学原理参考<a href="https://www.weather.gov.hk/en/education/earth-science/optical-phenomena/00349-colours-of-clouds.html" target="_blank" rel="noopener noreferrer">香港天文台</a>、<a href="https://www.noaa.gov/jetstream/clouds/color-of-clouds" target="_blank" rel="noopener noreferrer">NOAA</a>。天文计算使用<a href="https://github.com/mourner/suncalc/tree/v1.9.0" target="_blank" rel="noopener noreferrer">SunCalc 1.9.0</a>，保留<a href="assets/vendor/suncalc-LICENSE.txt" target="_blank" rel="noopener noreferrer">BSD许可</a>。</p>
+              <p>光学原理参考<a href="https://www.weather.gov.hk/en/education/earth-science/optical-phenomena/00349-colours-of-clouds.html" target="_blank" rel="noopener noreferrer">香港天文台</a>、<a href="https://www.noaa.gov/jetstream/clouds/color-of-clouds" target="_blank" rel="noopener noreferrer">NOAA</a>。天文计算使用<a href="https://github.com/mourner/suncalc/tree/v1.9.0" target="_blank" rel="noopener noreferrer">SunCalc 1.9.0</a>，保留<a href="assets/vendor/suncalc-LICENSE.txt" target="_blank" rel="noopener noreferrer">BSD 许可</a>。</p>
             </div>
           </details>
           <p class="sky-attribution"><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather by Open-Meteo</a><span> · </span><a href="https://ads.atmosphere.copernicus.eu/datasets/cams-global-atmospheric-composition-forecasts" target="_blank" rel="noopener noreferrer">CAMS</a><span> · </span><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
-          <button type="button" class="sky-back" data-home-top>回到推荐 ↑</button>
+          <button type="button" class="sky-back" data-home-top>回到顶部 ↑</button>
         </div>
       </section>
     </section>
 
+    <!-- ===================== EXPLORE VIEW ===================== -->
     <section id="explore-view" class="view" aria-labelledby="explore-title" hidden>
-      <div class="view-heading"><div><p class="eyebrow">总有一处适合此刻</p><h1 id="explore-title" tabindex="-1">探索去处</h1></div><span class="library-note" id="explore-library-count">100项收录</span></div>
-      <div class="explore-tools">
+      <div class="view-heading">
+        <div>
+          <p class="eyebrow">总有一处适合此刻</p>
+          <h1 id="explore-title" tabindex="-1">探索去处</h1>
+        </div>
+        <span class="library-note" id="explore-library-count">100项收录</span>
+      </div>
+
+      <div id="collection-banner" class="collection-banner" hidden></div>
+
+      <div class="explore-sticky">
         <form class="search-box" id="search-form" role="search">
           <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
           <input type="search" id="search" autocomplete="off" enterkeyhint="search" placeholder="搜学府路、树荫、室内避雨、大芬、看海…" aria-label="搜索地点或玩法">
           <button type="button" id="clear-search" class="icon-button" aria-label="清除搜索" hidden><svg class="icon"><use href="#i-close"/></svg></button>
         </form>
-        <div class="category-scroll" role="group" aria-label="探索分类" id="categories">
-          <button type="button" data-category="all" aria-pressed="true">全部</button>
-          <button type="button" data-category="sunset" aria-pressed="false">看晚霞</button>
-          <button type="button" data-category="indoor" aria-pressed="false">室内避雨</button>
-          <button type="button" data-category="walk" aria-pressed="false">散步</button>
-          <button type="button" data-category="run" aria-pressed="false">慢跑</button>
-          <button type="button" data-category="sea" aria-pressed="false">海边</button>
-          <button type="button" data-category="green" aria-pressed="false">绿地</button>
-          <button type="button" data-category="food" aria-pressed="false">逛吃</button>
-          <button type="button" data-category="culture" aria-pressed="false">文化</button>
-          <button type="button" data-category="campus" aria-pressed="false">校园</button>
+        <div class="scroll-fade-wrap">
+          <div class="category-scroll" role="group" aria-label="探索分类" id="categories">
+            <button type="button" data-category="all" aria-pressed="true">全部</button>
+            <button type="button" data-category="sunset" aria-pressed="false">看晚霞</button>
+            <button type="button" data-category="indoor" aria-pressed="false">室内避雨</button>
+            <button type="button" data-category="walk" aria-pressed="false">散步</button>
+            <button type="button" data-category="run" aria-pressed="false">慢跑</button>
+            <button type="button" data-category="sea" aria-pressed="false">海边</button>
+            <button type="button" data-category="green" aria-pressed="false">绿地</button>
+            <button type="button" data-category="food" aria-pressed="false">逛吃</button>
+            <button type="button" data-category="culture" aria-pressed="false">文化</button>
+            <button type="button" data-category="campus" aria-pressed="false">校园</button>
+          </div>
         </div>
-        <div class="results-toolbar">
-          <button type="button" class="filter-trigger" id="open-filters"><svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg>筛选<span id="filter-count" hidden>0</span></button>
-          <span id="result-count" class="result-count" role="status"></span>
+      </div>
+
+      <div id="search-hints" class="search-hints" aria-label="热门与最近搜索" hidden></div>
+
+      <div class="results-toolbar">
+        <button type="button" class="filter-trigger" id="open-filters"><svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg>筛选<span id="filter-count" hidden>0</span></button>
+        <button type="button" class="quick-toggle" id="quick-ready" aria-pressed="false">今天可去</button>
+        <span id="result-count" class="result-count" role="status"></span>
+        <div class="toolbar-right">
           <label class="sort-control">
             <span class="sr-only">结果排序</span>
             <select id="sort" aria-label="结果排序">
@@ -214,8 +271,13 @@
               <option value="short">停留更短</option>
             </select>
           </label>
+          <div class="layout-switch" role="group" aria-label="列表视图切换">
+            <button type="button" data-layout="cards" aria-pressed="true" aria-label="大图卡片视图" title="卡片视图"><svg class="icon"><use href="#i-grid"/></svg></button>
+            <button type="button" data-layout="compact" aria-pressed="false" aria-label="紧凑列表视图" title="紧凑列表"><svg class="icon"><use href="#i-list"/></svg></button>
+          </div>
         </div>
       </div>
+
       <div id="active-filters" class="active-filters" aria-label="已选筛选条件" hidden></div>
       <div id="search-summary" class="search-summary" hidden></div>
       <button type="button" class="sky-context" id="sunset-context" data-sky-open hidden><svg class="icon" aria-hidden="true"><use href="#i-sunset"/></svg><span id="sunset-context-text">先看看这三天的晚霞评分</span><strong>看预报 ↗</strong></button>
@@ -229,7 +291,7 @@
           <button type="button" data-quick-query="室内">室内避雨</button>
           <button type="button" data-quick-query="书店">书店</button>
           <button type="button" data-quick-query="看海">看海</button>
-          <button type="button" data-quick-query="湖边">湖边</button>
+          <button type="button" data-quick-query="免费">免费散步</button>
         </div>
         <button type="button" class="primary-button" id="reset-explore">重置本次查找</button>
       </div>
@@ -237,6 +299,7 @@
       <p class="small-note">单程含候车、换乘与步行；预算按区间上限筛选。</p>
     </section>
 
+    <!-- ===================== SAVED & FOOTPRINTS VIEW ===================== -->
     <section id="saved-view" class="view" aria-labelledby="saved-title" hidden>
       <div class="view-heading">
         <div>
@@ -261,16 +324,36 @@
       <div class="empty-state" id="saved-empty" hidden>
         <svg class="icon"><use href="#i-heart"/></svg>
         <h2 id="saved-empty-title">把想去的地方，先存起来</h2>
-        <p id="saved-empty-desc">看到喜欢的去处，点一下“想去”就好。</p>
+        <p id="saved-empty-desc">看到喜欢的去处，点一下右上角红心就好。</p>
         <a href="#discover" class="primary-button" data-nav="discover">去发现好去处</a>
       </div>
     </section>
 
+    <!-- ===================== MATURE SITE FOOTER ===================== -->
     <footer class="site-footer">
-      <span>给生活留点空白 · 仅保存在本机</span>
-      <button type="button" data-about>关于这份小册子</button>
+      <div class="footer-brand">
+        <div class="footer-brand-row">
+          <img src="assets/mark.svg" width="24" height="24" alt="">
+          <strong>深大出走</strong>
+        </div>
+        <p>一份写给深大与深圳日常的慢行小册子。不赶打卡清单，不收推广，所有收藏与笔记仅存在你的浏览器。</p>
+      </div>
+      <div class="footer-links" aria-label="页脚快捷导航">
+        <a href="#discover" data-nav="discover">发现今日推荐</a>
+        <a href="#explore" data-nav="explore" data-browse-all>探索全部 100 处</a>
+        <a href="#sky" data-sky-open>三天晚霞预报</a>
+        <a href="#saved" data-nav="saved">想去与足迹</a>
+        <button type="button" data-open-decide>帮我决定去哪</button>
+        <button type="button" data-about>关于与照片授权</button>
+      </div>
+      <div class="footer-bottom">
+        <span>给生活留点空白 · 深大粤海出发</span>
+        <span>天气数据 Open-Meteo / CAMS · 无账号、无统计追踪</span>
+      </div>
     </footer>
   </main>
+
+  <button type="button" class="back-to-top" id="back-to-top" aria-label="回到顶部" hidden><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
 
   <nav class="bottom-nav" aria-label="底部导航">
     <a href="#discover" data-nav="discover"><svg class="icon" aria-hidden="true"><use href="#i-discover"/></svg><span>发现</span></a>
@@ -278,7 +361,45 @@
     <a href="#saved" data-nav="saved"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span>想去<small data-saved-count hidden>0</small></span></a>
   </nav>
 
+  <!-- ===================== DECISION HELPER MODAL ===================== -->
+  <dialog id="decide-dialog" class="decide-dialog" aria-labelledby="decide-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <h2 id="decide-title">留白一签 · 帮我决定</h2>
+      <button class="icon-button" type="button" data-close-overlay aria-label="关闭帮我决定"><svg class="icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="decide-body">
+      <div class="decide-controls">
+        <div class="decide-group">
+          <span>单程能接受多久？</span>
+          <div class="decide-chips" role="group" aria-label="交通时间偏好">
+            <button type="button" data-decide-time="any" aria-pressed="true">不限</button>
+            <button type="button" data-decide-time="30" aria-pressed="false">30分内</button>
+            <button type="button" data-decide-time="60" aria-pressed="false">1小时内</button>
+          </div>
+        </div>
+        <div class="decide-group">
+          <span>今天更想要什么氛围？</span>
+          <div class="decide-chips" role="group" aria-label="氛围偏好">
+            <button type="button" data-decide-vibe="any" aria-pressed="true">随便惊喜</button>
+            <button type="button" data-decide-vibe="green" aria-pressed="false">树荫放空</button>
+            <button type="button" data-decide-vibe="water" aria-pressed="false">海边/湖畔</button>
+            <button type="button" data-decide-vibe="indoor" aria-pressed="false">室内避雨</button>
+            <button type="button" data-decide-vibe="food" aria-pressed="false">老街逛吃</button>
+          </div>
+        </div>
+      </div>
+      <div class="decide-result" id="decide-result" aria-live="polite"></div>
+    </div>
+    <div class="sheet-footer">
+      <button type="button" class="text-button" id="decide-reroll">换一签试试</button>
+      <button type="button" class="primary-button" id="decide-go">看这处详情</button>
+    </div>
+  </dialog>
+
+  <!-- ===================== FILTER SHEET ===================== -->
   <dialog id="filter-dialog" class="filter-dialog" aria-labelledby="filter-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
     <div class="sheet-header"><h2 id="filter-title">筛选去处</h2><button class="icon-button" type="button" data-close-overlay aria-label="关闭筛选"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <form id="filter-form" class="filter-form">
       <fieldset class="participation">
@@ -297,15 +418,15 @@
         <p>粤海校区位于南山，近校日常多在南山与周边。</p>
         <div class="option-grid district-options" id="district-options">
           <label><input type="radio" name="district" data-draft="district" value="any"><span>不限</span></label>
-          <label><input type="radio" name="district" data-draft="district" value="南山"><span>南山</span></label>
-          <label><input type="radio" name="district" data-draft="district" value="福田"><span>福田</span></label>
-          <label><input type="radio" name="district" data-draft="district" value="宝安"><span>宝安</span></label>
-          <label><input type="radio" name="district" data-draft="district" value="龙华"><span>龙华</span></label>
-          <label><input type="radio" name="district" data-draft="district" value="光明"><span>光明</span></label>
-          <label><input type="radio" name="district" data-draft="district" value="龙岗"><span>龙岗</span></label>
-          <label><input type="radio" name="district" data-draft="district" value="罗湖"><span>罗湖</span></label>
-          <label><input type="radio" name="district" data-draft="district" value="盐田"><span>盐田</span></label>
-          <label><input type="radio" name="district" data-draft="district" value="坪山"><span>坪山</span></label>
+          <label><input type="radio" name="district" data-draft="district" value="南山"><span data-district-label="南山">南山</span></label>
+          <label><input type="radio" name="district" data-draft="district" value="福田"><span data-district-label="福田">福田</span></label>
+          <label><input type="radio" name="district" data-draft="district" value="宝安"><span data-district-label="宝安">宝安</span></label>
+          <label><input type="radio" name="district" data-draft="district" value="龙华"><span data-district-label="龙华">龙华</span></label>
+          <label><input type="radio" name="district" data-draft="district" value="光明"><span data-district-label="光明">光明</span></label>
+          <label><input type="radio" name="district" data-draft="district" value="龙岗"><span data-district-label="龙岗">龙岗</span></label>
+          <label><input type="radio" name="district" data-draft="district" value="罗湖"><span data-district-label="罗湖">罗湖</span></label>
+          <label><input type="radio" name="district" data-draft="district" value="盐田"><span data-district-label="盐田">盐田</span></label>
+          <label><input type="radio" name="district" data-draft="district" value="坪山"><span data-district-label="坪山">坪山</span></label>
         </div>
       </fieldset>
       <fieldset>
@@ -325,6 +446,7 @@
         <p>往返交通＋必要费用；逛吃含一份简单餐食。</p>
         <div class="option-grid budget-options">
           <label><input type="radio" name="budget" data-draft="budget" value="any"><span>不限</span></label>
+          <label><input type="radio" name="budget" data-draft="budget" value="10"><span>¥10以内</span></label>
           <label><input type="radio" name="budget" data-draft="budget" value="30"><span>¥30以内</span></label>
           <label><input type="radio" name="budget" data-draft="budget" value="60"><span>¥60以内</span></label>
           <label><input type="radio" name="budget" data-draft="budget" value="120"><span>¥120以内</span></label>
@@ -355,6 +477,7 @@
   </dialog>
 
   <dialog id="about-dialog" class="about-dialog" aria-labelledby="about-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
     <div class="sheet-header"><h2 id="about-title">关于深大出走</h2><button type="button" class="icon-button" data-close-overlay aria-label="关闭说明"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <div class="about-content">
       <p>从深大粤海出发，找一处能慢慢待的地方。</p>
@@ -383,6 +506,6 @@
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toast-text"></span><button type="button" id="undo-save" hidden>撤销</button></div>
-  <noscript><p class="noscript">请开启JavaScript以使用搜索、筛选和收藏。</p></noscript>
+  <noscript><p class="noscript">请开启 JavaScript 以使用搜索、筛选和收藏。</p></noscript>
 </body>
 </html>
