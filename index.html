@@ -18,9 +18,10 @@
     } catch {}
   </script>
   <link rel="stylesheet" href="styles.css?v=20261210-rev3">
+  <link rel="stylesheet" href="coast.css?v=1">
   <script src="assets/vendor/suncalc.js?v=1.9.0" defer></script>
   <script src="assets/forecast-core.js?v=20261210-rev3" defer></script>
-  <script src="app.js?v=20261210-rev3" defer></script>
+  <script src="app.js?v=20261219" defer></script>
   <script src="assets/sky.js?v=20261210-rev3" defer></script>
 </head>
 <body>
@@ -71,7 +72,7 @@
         <a href="#saved" data-nav="saved">想去与足迹 <span data-saved-count hidden>0</span></a>
       </nav>
       <div class="header-right">
-        <span class="origin"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>深大粤海出发</span>
+        <span class="origin"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>深圳 · 粤海校区</span>
         <button type="button" class="header-pill-btn" data-open-decide><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg><span>帮我决定</span></button>
         <button type="button" class="icon-button theme-toggle" id="theme-toggle" aria-label="切换浅色或深色界面" title="切换外观主题">
           <svg class="icon theme-icon-light" aria-hidden="true"><use href="#i-moon"/></svg>
@@ -90,28 +91,15 @@
         <div class="hero-left">
           <div class="welcome">
             <p class="eyebrow" id="discover-eyebrow">不赶路，也不赶时间</p>
-            <h1 id="discover-title" tabindex="-1">今天，想去哪里？</h1>
-            <p id="discover-subtitle">从深大粤海出发，收录 100 处经过核验的公园、海岸、绿道、书房与老街巷。</p>
+            <h1 id="discover-title" tabindex="-1">今天，去哪儿走走？</h1>
+            <p id="discover-subtitle">从深大粤海出发，探索深圳的海岸、公园与街巷。</p>
           </div>
-          <div class="hero-search-row">
-            <button class="search-launch" type="button" data-start-search>
-              <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-              <span>搜地点、街道、室内避雨或玩法</span>
-              <kbd class="search-kbd" aria-hidden="true">/</kbd>
-            </button>
-            <button class="decide-launch" type="button" data-open-decide>
-              <svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>
-              <span>帮我选一处</span>
-            </button>
-          </div>
-          <div class="quick-entries" aria-label="快速探索">
-            <button type="button" data-preset="near"><span class="quick-icon"><svg class="icon"><use href="#i-pin"/></svg></span><span>附近走走</span></button>
-            <button type="button" data-preset="sea"><span class="quick-icon"><svg class="icon"><use href="#i-sea"/></svg></span><span>海边吹风</span></button>
-            <button type="button" data-preset="green"><span class="quick-icon"><svg class="icon"><use href="#i-leaf"/></svg></span><span>树下放空</span></button>
-            <button type="button" data-preset="indoor"><span class="quick-icon"><svg class="icon"><use href="#i-umbrella"/></svg></span><span>室内避雨</span></button>
-            <button type="button" data-preset="sunset" class="sunset-entry"><span class="quick-icon"><svg class="icon"><use href="#i-sunset"/></svg></span><span>看晚霞</span></button>
-            <button type="button" data-preset="run"><span class="quick-icon"><svg class="icon"><use href="#i-run"/></svg></span><span>轻松慢跑</span></button>
-          </div>
+          <form id="home-search" role="search">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <input type="search" id="home-query" maxlength="80" aria-label="搜索去处" placeholder="搜地点或玩法" autocomplete="off">
+            <button>搜索</button>
+          </form>
+          <div class="time-links" aria-label="按往返和游玩总时间探索">往返含游玩 <button type="button" data-hours="3">3小时内</button><button type="button" data-hours="4">4小时内</button><button type="button" data-hours="6">6小时内</button></div>
           <button type="button" class="sky-peek" id="sky-peek" data-sky-open>
             <span class="sky-peek-icon"><svg class="icon" aria-hidden="true"><use href="#i-sunset"/></svg></span>
             <span>
@@ -122,15 +110,23 @@
           </button>
         </div>
 
-        <aside class="hero-spotlight" id="hero-spotlight" aria-label="今日实景明信片"></aside>
+        
       </div>
 
-      <!-- Daily 3 Picks -->
+                <div class="quick-entries" aria-label="快速探索">
+            <button type="button" data-preset="near"><span class="quick-icon"><svg class="icon"><use href="#i-pin"/></svg></span><span>附近走走</span></button>
+            <button type="button" data-preset="sea"><span class="quick-icon"><svg class="icon"><use href="#i-sea"/></svg></span><span>海边吹风</span></button>
+            <button type="button" data-preset="green"><span class="quick-icon"><svg class="icon"><use href="#i-leaf"/></svg></span><span>树下放空</span></button>
+            <button type="button" data-preset="indoor"><span class="quick-icon"><svg class="icon"><use href="#i-umbrella"/></svg></span><span>室内避雨</span></button>
+            <button type="button" data-preset="sunset" class="sunset-entry"><span class="quick-icon"><svg class="icon"><use href="#i-sunset"/></svg></span><span>看晚霞</span></button>
+            <button type="button" data-preset="run"><span class="quick-icon"><svg class="icon"><use href="#i-run"/></svg></span><span>轻松慢跑</span></button>
+          </div>
+<!-- Daily 3 Picks -->
       <div class="section-block">
         <div class="section-title">
           <div>
-            <p class="eyebrow">留一点惊喜给今天</p>
-            <h2>给你挑了三处</h2>
+            
+            <h2>今日推荐</h2>
           </div>
           <div class="section-actions">
             <button class="shuffle" id="shuffle" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>换一组</button>
@@ -138,8 +134,8 @@
         </div>
         <div class="scroll-fade-wrap">
           <div class="moment-pills" id="moment-pills" role="group" aria-label="按此刻状态抽取">
-            <button type="button" data-moment="any" aria-pressed="true">随便挑</button>
-            <button type="button" data-moment="near" aria-pressed="false">30分内</button>
+            <button type="button" data-moment="any" aria-pressed="true">精选</button>
+            <button type="button" data-moment="near" aria-pressed="false">单程30分钟内</button>
             <button type="button" data-moment="water" aria-pressed="false">有水吹风</button>
             <button type="button" data-moment="indoor" aria-pressed="false">室内避雨</button>
             <button type="button" data-moment="budget" aria-pressed="false">十元以内</button>
@@ -150,6 +146,7 @@
       </div>
 
       <!-- Curated Collections -->
+      <aside class="hero-spotlight" id="hero-spotlight" aria-label="今日实景明信片"></aside>
       <section class="section-block collections-section" aria-labelledby="collections-title">
         <div class="section-title">
           <div>
@@ -268,6 +265,7 @@
               <option value="recommended">推荐排序</option>
               <option value="near">离校更近</option>
               <option value="cheap">花费更少</option>
+              <option value="total">总用时最短</option>
               <option value="short">停留更短</option>
             </select>
           </label>
@@ -427,6 +425,16 @@
           <label><input type="radio" name="district" data-draft="district" value="罗湖"><span data-district-label="罗湖">罗湖</span></label>
           <label><input type="radio" name="district" data-draft="district" value="盐田"><span data-district-label="盐田">盐田</span></label>
           <label><input type="radio" name="district" data-draft="district" value="坪山"><span data-district-label="坪山">坪山</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>往返含游玩</legend>
+        <p>按单程上限 × 2 加建议停留上限估算，不含临时排队。</p>
+        <div class="option-grid">
+          <label><input type="radio" name="total" data-draft="total" value="any"><span>不限</span></label>
+          <label><input type="radio" name="total" data-draft="total" value="3"><span>3小时内</span></label>
+          <label><input type="radio" name="total" data-draft="total" value="4"><span>4小时内</span></label>
+          <label><input type="radio" name="total" data-draft="total" value="6"><span>6小时内</span></label>
         </div>
       </fieldset>
       <fieldset>

@@ -68,7 +68,7 @@
   ];
 
   const defaults = {
-    category: 'all', query: '', district: 'any', commute: 'any', budget: 'any',
+    category: 'all', query: '', district: 'any', total: 'any', commute: 'any', budget: 'any',
     date: today, skyRegion: 'all', forecastMode: '', lowCommerce: true,
     untriedOnly: false, noReserve: false, readyOnly: false, sort: 'recommended', collection: ''
   };
@@ -136,6 +136,7 @@
       forecastMode: ['sunrise', 'sunset'].includes(value.forecastMode) ? value.forecastMode : '',
       query: typeof value.query === 'string' ? value.query.slice(0, 80) : '',
       district: districts.includes(value.district) ? value.district : 'any',
+      total: ['3', '4', '6'].includes(String(value.total)) ? String(value.total) : 'any',
       commute: ['any', '30', '45', '60', '90', '120'].includes(String(value.commute)) ? String(value.commute) : 'any',
       budget: ['any', '10', '30', '60', '120'].includes(String(value.budget)) ? String(value.budget) : 'any',
       date: /^\d{4}-\d{2}-\d{2}$/.test(value.date || '') && value.date >= today ? value.date : today,
@@ -143,7 +144,7 @@
       untriedOnly: value.untriedOnly === true,
       noReserve: value.noReserve === true,
       readyOnly: value.readyOnly === true,
-      sort: ['recommended', 'near', 'cheap', 'short'].includes(value.sort) ? value.sort : 'recommended',
+      sort: ['recommended', 'near', 'cheap', 'short', 'total'].includes(value.sort) ? value.sort : 'recommended',
       collection: COLLECTIONS.some(c => c.id === value.collection) ? value.collection : ''
     };
   }
@@ -163,7 +164,6 @@
   let recommendationIds = [], eventsReady = false, initializing = false;
   let overlay = null, draft = null, pendingFilterApply = null, returnFocus = null, returnGuideId = null;
   let toastTimer, undoAction = null, isComposing = false, closingOverlay = false;
-  let lastSkySignal = null;
 
   function persist() {
     const explorePreferences = Object.fromEntries(preferenceKeys.map(k => [k, state.explore[k]]));
@@ -214,29 +214,9 @@
     const hour = localHour();
     const eyebrow = $('#discover-eyebrow'), title = $('#discover-title'), sub = $('#discover-subtitle');
     if (!eyebrow || !title || !sub) return;
-    if (lastSkySignal && lastSkySignal.mode === 'sunset' && !lastSkySignal.ended && lastSkySignal.value >= 65 && hour >= 13 && hour < 19) {
-      eyebrow.textContent = `今天 ${lastSkySignal.locationName} 晚霞参考 ${lastSkySignal.value} 分`;
-      title.textContent = '傍晚留一点时间给天空？';
-      sub.textContent = `约 ${lastSkySignal.sunsetClock} 日落，也可以先在附近慢走、吹海风或找间书房。`;
-      return;
-    }
-    if (hour >= 5 && hour < 11) {
-      eyebrow.textContent = '清晨的风还没有晒热';
-      title.textContent = '上午，想去哪里走走？';
-      sub.textContent = '从深大粤海出发，趁着树荫和清爽空气，散散步、跑一段，或找间安静书房。';
-    } else if (hour >= 11 && hour < 15) {
-      eyebrow.textContent = '正午别急着赶路';
-      title.textContent = '午后，找一处慢慢待';
-      sub.textContent = '有树荫公园、室内展馆与书房，也可以顺路吃一顿平常午饭。';
-    } else if (hour >= 15 && hour < 19) {
-      eyebrow.textContent = '光线正在慢慢变软';
-      title.textContent = '傍晚，想去哪里？';
-      sub.textContent = '下课后走一小段，吹吹海风，看看今天的天色。';
-    } else {
-      eyebrow.textContent = '给忙碌的一天留点空白';
-      title.textContent = '下一次空闲，想去哪里？';
-      sub.textContent = '从深大粤海出发，收录 100 处经过核验的公园、海岸、绿道、书房与老街巷。';
-    }
+    eyebrow.textContent = hour < 5 || hour >= 19 ? '晚上好，计划下一次出走' : hour < 11 ? '早上好，出门透透气' : hour < 15 ? '中午好，给自己放个小假' : '下午好，去吹吹海风';
+    title.textContent = '今天，去哪儿走走？';
+    sub.textContent = '从深大粤海出发，探索深圳的 ' + places.length + ' 种玩法';
   }
 
   function dayStatus(p, date = today) {
@@ -260,6 +240,12 @@
     return { code: 'open', label: '常规可去', actionable: true };
   }
 
+  const tripMinutes = p => 2 * p.travel[1] + p.stay[1];
+  const tripLabel = p => {
+    const n = tripMinutes(p);
+    return Math.floor(n / 60) + '小时' + (n % 60 ? n % 60 + '分' : '');
+  };
+
   function match(p, filters = state.explore) {
     const c = filters.category;
     if (c === 'sunset' && !p.sunset) return false;
@@ -275,6 +261,7 @@
     if (c === 'food' && !['food', 'market'].includes(p.type)) return false;
     if (c === 'culture' && p.type !== 'culture') return false;
     if (c === 'campus' && p.type !== 'campus') return false;
+    if (filters.total && filters.total !== 'any' && tripMinutes(p) > +filters.total * 60) return false;
     if (filters.commute !== 'any' && p.travel[1] > +filters.commute) return false;
     if (filters.budget !== 'any' && (p.costPending || p.cost[1] > +filters.budget)) return false;
     if (filters.noReserve && p.access.kind !== 'open') return false;
@@ -316,6 +303,7 @@
     return [...items].sort((a, b) => {
       const availability = +dayStatus(b, filters.date).actionable - +dayStatus(a, filters.date).actionable;
       if (availability) return availability;
+      if (filters.sort === 'total') return tripMinutes(a) - tripMinutes(b);
       if (filters.sort === 'near') return a.travel[1] - b.travel[1] || a.cost[1] - b.cost[1];
       if (filters.sort === 'cheap') return a.cost[1] - b.cost[1] || a.travel[1] - b.travel[1];
       if (filters.sort === 'short') return a.stay[0] - b.stay[0] || a.travel[1] - b.travel[1];
@@ -368,10 +356,12 @@
     const candidates = shuffled(new Set(fresh.map(group)).size >= n ? fresh : pool);
     const out = [], areas = new Set();
     const add = p => { if (p && !areas.has(group(p)) && out.length < n) { out.push(p); areas.add(group(p)); } };
-    if (state.moment === 'any') {
-      candidates.filter(p => (p.photoIds || []).length && p.type === 'nature').slice(0, 1).forEach(add);
-      candidates.filter(p => p.type === 'nature').slice(0, 2).forEach(add);
-      add(candidates.find(p => p.type !== 'nature' && !areas.has(group(p))));
+    if (state.moment === 'any' && !force) {
+      const photos = candidates.filter(p => p.photoIds?.length);
+      add(photos.find(isWater));
+      add(photos.find(p => p.type === 'nature' && !isWater(p) && !areas.has(group(p))));
+      add(photos.find(p => p.type !== 'nature' && !areas.has(group(p))));
+      photos.forEach(add);
     }
     candidates.forEach(add);
     recommendationIds = shuffled(out).map(p => p.id);
@@ -416,12 +406,13 @@
     return `<img src="${esc(fallbackSrc)}" srcset="${srcsetParts.join(', ')}" sizes="(max-width: 760px) calc(100vw - 30px), (max-width: 1080px) 46vw, 380px"${extraAttr} width="${photo.width}" height="${photo.height}" alt="${esc(caption)}" loading="${eager ? 'eager' : 'lazy'}" decoding="async">`;
   }
 
-  function media(p, guide = false, eager = false) {
+  function media(p, guide = false, eager = false, failed = false) {
     const { photo, reference, caption } = photoInfo(p);
-    if (!photo) {
+    if (failed || !photo) {
+      const label = failed ? '图片暂不可用' : '实景待补';
       const tone = bookplateTone(p);
       const shortName = nameOf(p).replace(/（.*?）/g, '');
-      return `<div class="bookplate tone-${esc(tone)}" role="img" aria-label="${esc(nameOf(p))}，实景照片待补">${bookplateSvg(tone)}<div class="bookplate-center">${esc(shortName)}</div><span class="bookplate-foot"><span>${esc(p.district)} · 实景待补</span>${bookplateIcon(tone)}</span></div>`;
+      return `<div class="bookplate tone-${esc(tone)}" role="img" aria-label="${esc(nameOf(p))}，${label}">${bookplateSvg(tone)}<div class="bookplate-center">${esc(shortName)}</div><span class="bookplate-foot"><span>${esc(p.district)} · ${label}</span>${bookplateIcon(tone)}</span></div>`;
     }
     if (guide) {
       const extraAttr = ` id="guide-hero-img" data-lightbox-src="${esc(photo.file)}" data-lightbox-caption="${esc(caption)}"`;
@@ -504,7 +495,7 @@
         ${badges ? `<div class="card-badges">${badges}</div>` : ''}
         <p class="card-lead">${esc(shortIntro(p))}</p>
         ${noteText ? `<p class="card-user-note">笔记：${esc(noteText)}</p>` : ''}
-        <span class="card-stay-line">建议停留 ${duration(p.stay)}${p.travel[1] > 90 ? ' · 路程较远' : ''}</span>
+        <span class="card-stay-line">往返含游玩 · 建议预留 ${tripLabel(p)}</span>
       </a>
       <div class="card-footer">
         <div class="card-meta"><span>单程 ${compactDuration(p.travel)}</span><span>·</span><span class="fare">${p.costPending ? '费用待核' : fare(p.cost)}</span></div>
@@ -588,6 +579,7 @@
       filters.district && filters.district !== 'any' && ['district', filters.district + '区'],
       filters.lowCommerce && ['lowCommerce', '避开强商业'],
       filters.untriedOnly && ['untriedOnly', '还没去过'],
+      filters.total !== 'any' && ['total', `往返含游玩${filters.total}小时内`],
       filters.commute !== 'any' && ['commute', `单程${filters.commute}分内`],
       filters.budget !== 'any' && ['budget', `¥${filters.budget}以内`],
       filters.date !== today && ['date', `${filters.date.slice(5).replace('-', '/')}出发`],
@@ -834,11 +826,14 @@
     else if (previousOverlay) focusReturn();
   }
 
-  function navigate(view, { reset = false, preset = null, commute = null, collection = null, focusSearch = false } = {}) {
+  function navigate(view, { reset = false, initial = {}, preset = null, commute = null, collection = null, focusSearch = false } = {}) {
     if (!['discover', 'explore', 'saved'].includes(view)) return;
     recordCurrent();
     hideOverlays();
-    if (reset) state.explore = { ...defaults, lowCommerce: state.explore.lowCommerce };
+    if (reset) {
+      state.explore = cleanFilters({ ...defaults, lowCommerce: state.explore.lowCommerce, ...initial });
+      state.limit = 12;
+    }
     if (preset) {
       state.explore = { ...defaults, lowCommerce: state.explore.lowCommerce, category: preset === 'near' ? 'all' : preset, commute: preset === 'near' ? '45' : 'any' };
       state.limit = 12;
@@ -1012,6 +1007,7 @@
         <div><small>建议停留</small><strong>${duration(p.stay)}</strong></div>
         <div><small>人均 · 约</small><strong>${p.costPending ? '费用待核' : fare(p.cost)}</strong></div>
       </div>
+      <p class="small-note">往返含游玩，建议预留 ${tripLabel(p)}。按两程交通和停留时间的上限估算，另留排队时间。</p>
       ${status.code !== 'open' ? `<div class="guide-prerequisite"><strong>${esc(status.label)}</strong><span>${esc(status.code === 'expired' ? '本场已结束，留作下次灵感' : status.code === 'future' ? '留意具体场次与报名名额' : p.type === 'campus' ? '先确认入校、图书馆与餐饮权限' : '出发前确认当天开放与参与条件')}</span>${p.access.url ? `<br><a href="${safeUrl(p.access.url)}" target="_blank" rel="noopener noreferrer">查看官方信息 ↗</a>` : ''}</div>` : ''}
       <div class="guide-entry">
         <span class="guide-section-label">${r ? '起跑接入点' : '从这里开始'}</span>
@@ -1206,7 +1202,7 @@
     const p = placeMap.get(id);
     if (!p) return;
     const url = `${baseUrl()}#place=${encodeURIComponent(id)}`;
-    const text = `【深大出走】${nameOf(p)}${p.playTitle ? `（${p.playTitle}）` : ''}\n单程约 ${duration(p.travel)} · 建议停留 ${duration(p.stay)} · 人均 ${p.costPending ? '待核' : fare(p.cost)}\n入口：${p.entrance}\n路线详情：${url}`;
+    const text = `【深大出走】${nameOf(p)}${p.playTitle ? `（${p.playTitle}）` : ''}\n往返含游玩建议预留 ${tripLabel(p)}\n单程约 ${duration(p.travel)} · 建议停留 ${duration(p.stay)} · 人均 ${p.costPending ? '待核' : fare(p.cost)}\n入口：${p.entrance}\n路线详情：${url}`;
     await copyText(text, '行程摘要已复制，可直接粘贴给朋友');
   }
 
@@ -1228,6 +1224,21 @@
   function initEvents() {
     if (eventsReady) return;
     eventsReady = true;
+    document.addEventListener('error', e => {
+      if (!(e.target instanceof HTMLImageElement)) return;
+      const cover = e.target.closest('.card-cover-link');
+      const place = cover && placeMap.get(cover.dataset.guide);
+      if (place) cover.innerHTML = media(place, false, false, true);
+    }, true);
+    $('#home-search').addEventListener('submit', e => {
+      e.preventDefault();
+      const query = $('#home-query').value.trim();
+      if (query) pushRecentQuery(query);
+      navigate('explore', { reset: true, initial: { query }, focusSearch: !query });
+    });
+    $$('[data-hours]').forEach(button => button.addEventListener('click', () => {
+      navigate('explore', { reset: true, initial: { total: button.dataset.hours, sort: 'total' } });
+    }));
     applyTheme(themePref);
     $('#glass-effect').checked = glassEnabled;
     $('#glass-effect').addEventListener('change', e => {
@@ -1437,10 +1448,7 @@
       });
     });
 
-    document.addEventListener('szu:sky-update', e => {
-      lastSkySignal = e.detail || null;
-      if (state.view === 'discover') updateGreeting();
-    });
+
   }
 
   async function init() {
